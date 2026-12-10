@@ -142,7 +142,13 @@ class CoverageReportBuilder:
         cmp_vars_str = ", ".join(cmp_vars) if cmp_vars else "None specified"
         tolerance = self._manifest.get("tolerance_limit", "N/A")
         coverage_report += self._format_kv("Tested Variables", cmp_vars_str)
-        coverage_report += self._format_kv("Tolerance Limit", f"±{tolerance}%")
+        test_limits = self._manifest.get("test_limits") or {}
+        for var in cmp_vars:
+            if var in test_limits:
+                lo = (test_limits[var] or {}).get("lower"); hi = (test_limits[var] or {}).get("upper")
+                coverage_report += self._format_kv(f"Limit {var}", f"[{lo if lo is not None else '-inf'}, {hi if hi is not None else '+inf'}] (absolute)")
+            else:
+                coverage_report += self._format_kv(f"Limit {var}", f"golden ±{tolerance}%")
 
         process_model_info = self._manifest.get("process_model", {})
         if not process_model_info:
@@ -217,6 +223,8 @@ class CoverageReportBuilder:
         coverage_report += self._format_kv("Open Model", "R = 1 GOhm")
         coverage_report += self._format_kv("Open Gate Model", "3-terminal resistive divider (K = 0.5)")
         coverage_report += self._format_kv("Parametric Model", "DF_PDK = 2.0")
+        coverage_report += self._format_kv("Parametric Params", "R/C/L value, diode Is, MOS W and L, BJT/JFET/MESFET model parameters, one MIN and one MAX defect per principal parameter")
+        coverage_report += self._format_kv("PDK Corner Assumed", "+/-25% (passives, diodes, BJT, JFET, MESFET), +/-27.5% (MOS W, L) unless PDK corners are provided")
         coverage_report += "\n\n\n"
 
         # =====================================================================
@@ -333,7 +341,7 @@ class CoverageReportBuilder:
         not_exercised_clauses = [
             "3.1o)", "3.1p)", "3.1q)", "3.1r)", "3.1u)", "3.1v)", "3.1w)", "3.1y)", "3.1aa)",
             "3.2p)", "3.2s)", "3.2t)", "3.2u)", "3.2v)", "3.2w)", "3.2x)", "3.2y)",
-            "3.3j)", "3.3k)",
+            "3.1s)", "3.3j)", "3.3k)", "3.3n)", "3.6a)",
             "3.5d)", "3.5e)", "3.5f)"
         ]
 

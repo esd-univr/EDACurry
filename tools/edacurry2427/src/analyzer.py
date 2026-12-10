@@ -246,7 +246,7 @@ class Analyzer:
     _dashboard_app: Optional[TriageDashboard]
 
     def __init__(self, defect_universe, tolerance_limit, cmp_vars, simulation_results_dir, github_token, circuit_path,
-                 entry_point_path, netlist_dir, output_dir):
+                 entry_point_path, netlist_dir, output_dir, llm_triage=True, test_limits=None):
         if defect_universe is None:
             raise ValueError("[Analyzer] Initialization error: no defect universe has been provided")
         self._defect_universe_dict = {
@@ -285,8 +285,12 @@ class Analyzer:
         os.makedirs(self._triage_output_dir, exist_ok=True)
         print("[Analyzer] Done\n")
 
-        # Initialize LLM manager
-        self._llm_manager = LlmManager(github_token)
+        # LLM manager is created lazily, only if triage is enabled and needed (CPU-only hosts can disable it)
+        self._llm_triage = llm_triage
+        # Optional absolute test limits {var: {"lower": x, "upper": y}}; vars without limits use golden +/- tolerance
+        self._test_limits = test_limits or {}
+        self._github_token = github_token
+        self._llm_manager = None
 
         self._pool = None
         self._manager = None
@@ -410,12 +414,21 @@ class Analyzer:
             extracted_val = self._extract_metric_value(gs_file_content, var)
             if extracted_val is not None:
                 cmp_dict[var]["value"] = extracted_val
-                delta = abs(extracted_val) * (self._tolerance_limit / 100.0)
-                if delta == 0.0:
-                    delta = 1e-12
+                if var in self._test_limits:
+                    # Absolute test limits (e.g. from the specification or the benchmark checker)
+                    lim = self._test_limits[var] or {}
+                    lo, hi = lim.get("lower"), lim.get("upper")
+                    cmp_dict[var]["lower_limit"] = float(lo) if lo is not None else float("-inf")
+                    cmp_dict[var]["upper_limit"] = float(hi) if hi is not None else float("inf")
+                    if not (cmp_dict[var]["lower_limit"] <= extracted_val <= cmp_dict[var]["upper_limit"]):
+                        print(f"[Analyzer::analyze] WARNING: defect-free circuit fails the test on '{var}' ({extracted_val}); detection would be meaningless")
+                else:
+                    delta = abs(extracted_val) * (self._tolerance_limit / 100.0)
+                    if delta == 0.0:
+                        delta = 1e-12
 
-                cmp_dict[var]["lower_limit"] = extracted_val - delta
-                cmp_dict[var]["upper_limit"] = extracted_val + delta
+                    cmp_dict[var]["lower_limit"] = extracted_val - delta
+                    cmp_dict[var]["upper_limit"] = extracted_val + delta
             else:
                 print(f"[Analyzer::analyze] Warning: metric '{var}' was not found in nominal golden simulation output and has been ignored")
 
@@ -431,18 +444,25 @@ class Analyzer:
                     undetected_defects.append((target_defect, gs_file_content, text_res))
                 else:
                     is_detected = False
+                    missing_measure = False
                     for var in self._cmp_vars:
                         if cmp_dict[var]["value"] is None:
                             continue
 
                         f_value = self._extract_metric_value(text_res, var)
-                        if f_value is not None:
-                            if f_value < cmp_dict[var]["lower_limit"] or f_value > cmp_dict[var]["upper_limit"]:
-                                is_detected = True
-                                break
+                        if f_value is None:
+                            # measurement failed or simulation aborted: no result => unknown (Rule 3.3f, Annex C.1.6)
+                            missing_measure = True
+                            continue
+                        if f_value < cmp_dict[var]["lower_limit"] or f_value > cmp_dict[var]["upper_limit"]:
+                            is_detected = True
+                            break
 
                     if is_detected:
                         self._defect_universe_dict[target_defect].get_record().set_detection_status(DetectionStatus.DETECTED)
+                    elif missing_measure:
+                        self._defect_universe_dict[target_defect].get_record().set_detection_status(DetectionStatus.UNKNOWN)
+                        undetected_defects.append((target_defect, gs_file_content, text_res))
                     else:
                         self._defect_universe_dict[target_defect].get_record().set_detection_status(DetectionStatus.UNDETECTED)
                         undetected_defects.append((target_defect, gs_file_content, text_res))
@@ -462,7 +482,9 @@ class Analyzer:
                 to_be_processed.append(defect)
 
         # Start parallel LLM triage on undetected / unknown runs
-        if len(to_be_processed) > 0:
+        if len(to_be_processed) > 0 and self._llm_triage:
+            if self._llm_manager is None:
+                self._llm_manager = LlmManager(self._github_token)
             print(
                 f"[Analyzer::analyze] Found {len(to_be_processed)} undetected/unknown defects. Preparing parallel triage...")
             self._llm_manager.start_llama_server()

@@ -27,6 +27,11 @@
 
 * .measure tran max_fail max v(fail)
 .measure tran v_bg_val AVG v(bg) from=50m to=100m
+* Checker-equivalent measurements (limits of checker/bg_checker.va are given in the manifest test_limits)
+.measure tran v_idle FIND v(bg) AT=10m
+.measure tran v_bg50 FIND v(bg) AT=50m
+.measure tran v_bg100 FIND v(bg) AT=100m
+.measure tran v_drift param='abs(v_bg50-v_bg100)'
 .tran 1u 110ms
 
 .end

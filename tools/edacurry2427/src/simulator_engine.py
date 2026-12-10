@@ -154,6 +154,11 @@ class SimulatorEngine:
         ctypes_array = ctypes.c_char_p * len(c_content)
         c_array = ctypes_array(*c_content)
 
+        # One OpenMP thread per simulator instance: parallelism comes from the worker pool.
+        # ngspice defaults to num_threads=2 (spinit) and ignores OMP_NUM_THREADS; oversubscription
+        # makes OpenMP spin-waits slow down concurrent simulations by more than an order of magnitude.
+        self._ngspice.ngSpice_Command(b"set num_threads=1")
+
         # Loading the circuit in memory
         self._ngspice.ngSpice_Circ(c_array)
 

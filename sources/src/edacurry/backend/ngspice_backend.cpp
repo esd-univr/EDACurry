@@ -7,6 +7,7 @@
 #include "edacurry/backend/ngspice_backend.hpp"
 #include "edacurry/classes.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <unordered_set>
 

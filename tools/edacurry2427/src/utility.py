@@ -324,7 +324,7 @@ class Optimizer:
             "jfet": ["vto", "vt0", "beta", "lambda", "rd", "rs", "is", "cgs", "cgd"],
             "bjt": ["is", "bf", "vaf", "rb", "rc", "re", "cje", "cjc"]
         }
-        return param_tuple[0].lower() in target_parameters[comp_category]
+        return param_tuple[0].lower() == "m" or param_tuple[0].lower() in target_parameters[comp_category]
 
 
     def get_structure(self):

@@ -104,7 +104,7 @@ def _execute_simulation(slot_id: int, log_queue: mp.Queue, defect : DefectModel,
     while index < len(entry_point_content):
         line = "".join(entry_point_content[index].split())
         if f'.include"{raw_circuit_filename}"' in line or f'.inc"{raw_circuit_filename}"' in line:
-            line = f'.include "{defected_netlist}"'
+            line = f'.include "{defected_netlist}"\n'
             entry_point_content[index] = line
             break
         index += 1
@@ -431,7 +431,7 @@ class CampaignDirector:
         while index < len(entry_point_content):
             line = "".join(entry_point_content[index].split())
             if f'.include"{self._raw_circuit_filename}"' in line or f'.inc"{self._raw_circuit_filename}"' in line:
-                line = f'.include "{circuit_path}"'
+                line = f'.include "{circuit_path}"\n'
                 entry_point_content[index] = line
                 break
             index += 1

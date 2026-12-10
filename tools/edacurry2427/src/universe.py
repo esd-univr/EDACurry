@@ -106,9 +106,10 @@ class DefectEngine:
                     #calculate_weight = True
                     no_2427_defect = False
                     z_w_j = None
-                    if components[index].name in self._excluded_target["components"][0]:
+                    excluded_components = {c.get("name"): c.get("exclusion_reason") for c in self._excluded_target.get("components", []) if isinstance(c, dict) and c.get("name")}
+                    if components[index].name in excluded_components:
                         no_2427_defect = True
-                        z_w_j = f"Component {components[index].name} is marked as excluded from analysis by the manifest file"
+                        z_w_j = excluded_components[components[index].name] or f"Component {components[index].name} is marked as excluded from analysis by the manifest file"
 
                     # Defect generation
                     # TWO-TERMINAL DIPOLE
@@ -243,6 +244,11 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
+                                if parameter[0].lower() == "m":
+                                    continue  # multiplier M is not a principal parameter
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 for excluded_param in self._excluded_target["parameters"]:
                                     if excluded_param["name"] is not None and parameter[0].lower() == excluded_param[
@@ -380,8 +386,8 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    no_2427_defect = True
+                                    z_w_j = excl_cont.get("exclusion_reason") or f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
                                     break
 
                         if not no_2427_defect:
@@ -390,32 +396,28 @@ class DefectEngine:
                             # DG - DS - DB - GS - GB - SB
                             coupled_nodes = ((drain, gate), (drain, source), (drain, bulk), (gate, source), (gate, bulk), (source, bulk))
 
-                            for couple in coupled_nodes:
-                                calculate_weight = True
+                            terminal_node = {"D": drain, "G": gate, "S": source, "B": bulk}
+                            for t1, t2 in (("D", "G"), ("D", "S"), ("D", "B"), ("G", "S"), ("G", "B"), ("S", "B")):
+                                couple = (terminal_node[t1], terminal_node[t2])
                                 short_weight = 0
                                 z_w_j = None
 
-                                # Define weights according to the couple
-                                if calculate_weight and source == bulk:
-                                    short_weight = 0
-                                    z_w_j = "Source-bulk short has a weight of 0 because Source and Bulk terminals are nominally connected in the design"
-                                    calculate_weight = False
-
-                                if calculate_weight:
-                                    if couple[1] == gate:
-                                        # weight depends on the channel width
-                                        short_weight = float(w_param[1])
-                                    elif couple[0] == drain and couple[1] == source:
-                                        # If channel is longer than 2 micrometer is statistically impossible to have a short between drain and source
-                                        if l_param[1] > 2e-6:
-                                            short_weight = 0
-                                            z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
-                                        else:
-                                            # weight depends on the channel's aspect ratio
-                                            short_weight = (float(w_param[1]) / float(l_param[1])) * 0.35
-                                    elif couple[1] == bulk:
-                                        # weight is uniform
-                                        short_weight = 1
+                                if couple[0] == couple[1]:
+                                    # Rule 3.1b needs two distinct nodes; Rule 3.1m: zero weight with justification
+                                    z_w_j = f"{t1}{t2} short has a weight of 0 because terminals {t1} and {t2} are nominally connected to the same node ({couple[0]})"
+                                elif "B" in (t1, t2):
+                                    # any-to-bulk short: uniform weight (IEEE 2427 Annex E example)
+                                    short_weight = 1
+                                elif (t1, t2) == ("D", "S"):
+                                    if float(l_param[1]) > 2e-6:
+                                        short_weight = 0
+                                        z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
+                                    else:
+                                        # weight depends on the channel's aspect ratio (Annex E example)
+                                        short_weight = (float(w_param[1]) / float(l_param[1])) * 0.35
+                                else:
+                                    # drain-gate and gate-source shorts: gate width in um (Annex E example)
+                                    short_weight = float(w_param[1]) * 1e6
 
                                 # Components merged during optimization
                                 merged = None
@@ -498,7 +500,7 @@ class DefectEngine:
                                 #"circuit": self._circuit,
                                 "defect_id": self._id_generator.generate_id(DefectType.OPEN),
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                "name": "open_model",
+                                "name": "open_gate_model",
                                 "multiplier": str(int(m_param[1])),
                                 "weight": weight * int(m_param[1]),
                                 "collapsed": None,
@@ -570,6 +572,11 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
+                                if parameter[0].lower() == "m":
+                                    continue  # multiplier M is not a principal parameter
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -711,9 +718,9 @@ class DefectEngine:
                                 #"circuit": self._circuit,
                                 "defect_id": self._id_generator.generate_id(DefectType.OPEN),
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                "name": "short_model",
+                                "name": "open_model",
                                 "multiplier": str(int(m_param[1])),
-                                "weight": short_weight * int(m_param[1]),
+                                "weight": open_weight * int(m_param[1]),
                                 "collapsed": None,
                                 "merged": merged,
                                 "z_w_j": z_w_j,
@@ -730,9 +737,9 @@ class DefectEngine:
                                 #"circuit": self._circuit,
                                 "defect_id": self._id_generator.generate_id(DefectType.OPEN),
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                "name": "short_model",
+                                "name": "open_model",
                                 "multiplier": str(int(m_param[1])),
-                                "weight": short_weight * int(m_param[1]),
+                                "weight": open_weight * int(m_param[1]),
                                 "collapsed": None,
                                 "merged": merged,
                                 "z_w_j": z_w_j,
@@ -750,6 +757,11 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
+                                if parameter[0].lower() == "m":
+                                    continue  # multiplier M is not a principal parameter
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 for excluded_param in self._excluded_target["parameters"]:
                                     if excluded_param["name"] is not None and parameter[0].lower() == excluded_param[
@@ -888,8 +900,8 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    no_2427_defect = True
+                                    z_w_j = excl_cont.get("exclusion_reason") or f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
                                     break
 
                         # Components merged during optimization
@@ -1021,6 +1033,11 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
+                                if parameter[0].lower() == "m":
+                                    continue  # multiplier M is not a principal parameter
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -1143,8 +1160,8 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    no_2427_defect = True
+                                    z_w_j = excl_cont.get("exclusion_reason") or f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
                                     break
 
                         # Components merged during optimization
@@ -1308,6 +1325,11 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
+                                if parameter[0].lower() == "m":
+                                    continue  # multiplier M is not a principal parameter
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -1435,8 +1457,8 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    no_2427_defect = True
+                                    z_w_j = excl_cont.get("exclusion_reason") or f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
                                     break
 
                         # Components merged during optimization
@@ -1568,6 +1590,11 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
+                                if parameter[0].lower() == "m":
+                                    continue  # multiplier M is not a principal parameter
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
