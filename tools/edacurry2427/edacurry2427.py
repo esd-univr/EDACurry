@@ -104,14 +104,11 @@ if __name__ == '__main__':
     print("\n")
 
     # Retrieving llm api key
-    github_token = None
-    try:
-        github_token = manifest_data["github_token"]
-    except KeyError:
-        raise ValueError("[EDACURRY2427] Unable to get GitHub token from manifest")
-    if github_token is None:
-        raise ValueError("[EDACURRY2427] Unable to get GitHub token from manifest")
-    print("[EDACURRY2427] GitHub token retrieved\n")
+    llm_triage = bool(manifest_data.get("llm_triage", True))
+    github_token = manifest_data.get("github_token")
+    if llm_triage and not github_token:
+        raise ValueError("[EDACURRY2427] Unable to get GitHub token from manifest (required when llm_triage is enabled)")
+    print(f"[EDACURRY2427] LLM triage {'enabled' if llm_triage else 'disabled'}\n")
 
     # Retrieving timeout
     timeout = None
@@ -260,7 +257,7 @@ if __name__ == '__main__':
 
     # Running analyzer
     print("[EDACURRY2427] Loading analyzer...")
-    analyzer = Analyzer(defect_universe, tolerance_lim, cmp_vars, simulation_results, github_token, circuit_filename, entry_point_filename, ngspice_netlists_dir, output_dir)
+    analyzer = Analyzer(defect_universe, tolerance_lim, cmp_vars, simulation_results, github_token, circuit_filename, entry_point_filename, ngspice_netlists_dir, output_dir, llm_triage, manifest_data.get("test_limits"))
     analyzer.analyze()
     print("[EDACURRY2427] Done\n")
 

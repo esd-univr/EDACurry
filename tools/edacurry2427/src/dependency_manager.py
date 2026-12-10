@@ -48,12 +48,12 @@ class DependencyManager:
             self._lib_path = Path(__file__).parent.parent.resolve() / "library"
             if len(os.listdir(self._lib_path)) == 0:
                 print(f"[DependencyManager] Missing {sys_lib_name} library. Download it from 'https://sourceforge.net/projects/ngspice/files/ng-spice-rework/47/ngspice-47_64.7z/download'")
-                print(f"[DependencyManager] WARNING: once the download completes, move the content of the Spice64_dll directory into {library_dir}\n")
+                print(f"[DependencyManager] WARNING: once the download completes, move the content of the Spice64_dll directory into {self._lib_path}\n")
 
                 exit(1)
 
         else:
-            sel._lib_path = find_library("ngspice")
+            self._lib_path = find_library("ngspice")
             if not self._lib_path:
                 print(f"[DependencyManager] Missing {sys_lib_name} library. Use the package manager to download it:\n")
                 print("> Debian-based distributions: 'sudo apt update && sudo apt install ngspice libngspice0 libngspice0-dev'\n")
