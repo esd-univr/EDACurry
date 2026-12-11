@@ -1,0 +1,500 @@
+{
+ "dut": "cell_ldo",
+ "dut_instance": "XI83",
+ "dialect": "hspice",
+ "tolerance_limit": 5,
+ "cmp_vars": [
+  "s02_vo",
+  "s02_ovm",
+  "s02_uvm",
+  "s03_vo",
+  "s03_ovm",
+  "s03_uvm",
+  "s03_dvo",
+  "s05_vo",
+  "s05_ovm",
+  "s05_uvm",
+  "s07_vo",
+  "s07_ovm",
+  "s07_uvm",
+  "s08_vo",
+  "s08_ovm",
+  "s08_uvm",
+  "s09_vo",
+  "s09_ovm",
+  "s09_uvm",
+  "s09_dvo",
+  "s11_vo",
+  "s11_ovm",
+  "s11_uvm",
+  "s12_vo",
+  "s12_ovm",
+  "s12_uvm",
+  "s12_dvo",
+  "s14_vo",
+  "s14_ovm",
+  "s14_uvm",
+  "s15_vo",
+  "s15_ovm",
+  "s15_uvm",
+  "s15_dvo",
+  "s16_vo",
+  "s16_ovm",
+  "s16_uvm",
+  "s17_vo",
+  "s17_ovm",
+  "s17_uvm",
+  "s17_dvo",
+  "s19_vo",
+  "s19_ovm",
+  "s19_uvm",
+  "s21_vo",
+  "s21_ovm",
+  "s21_uvm",
+  "s22_vo",
+  "s22_ovm",
+  "s22_uvm",
+  "s22_dvo",
+  "s24_vo",
+  "s24_ovm",
+  "s24_uvm",
+  "s25_vo",
+  "s25_ovm",
+  "s25_uvm",
+  "s25_dvo",
+  "s27_vo",
+  "s27_ovm",
+  "s27_uvm",
+  "s28_vo",
+  "s28_ovm",
+  "s28_uvm",
+  "s28_dvo",
+  "s29_vo",
+  "s29_ovm",
+  "s29_uvm",
+  "s30_vo",
+  "s30_ovm",
+  "s30_uvm",
+  "s30_dvo",
+  "s32_vo",
+  "s32_ovm",
+  "s32_uvm",
+  "s33_vo",
+  "s33_ovm",
+  "s33_uvm",
+  "s33_dvo",
+  "s35_vo",
+  "s35_ovm",
+  "s35_uvm",
+  "s36_vo",
+  "s36_ovm",
+  "s36_uvm",
+  "s36_dvo",
+  "s37_vo",
+  "s37_ovm",
+  "s37_uvm",
+  "s38_vo",
+  "s38_ovm",
+  "s38_uvm",
+  "s38_dvo"
+ ],
+ "test_limits": {
+  "s02_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s02_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s02_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s03_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s03_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s03_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s03_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s05_vo": {
+   "lower": null,
+   "upper": 0.01
+  },
+  "s05_ovm": {
+   "lower": 0.0,
+   "upper": null
+  },
+  "s05_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s07_vo": {
+   "lower": null,
+   "upper": 0.01
+  },
+  "s07_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s07_uvm": {
+   "lower": 0.0,
+   "upper": null
+  },
+  "s08_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s08_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s08_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s09_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s09_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s09_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s09_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s11_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s11_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s11_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s12_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s12_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s12_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s12_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s14_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s14_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s14_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s15_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s15_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s15_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s15_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s16_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s16_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s16_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s17_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s17_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s17_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s17_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s19_vo": {
+   "lower": null,
+   "upper": 0.01
+  },
+  "s19_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s19_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s21_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s21_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s21_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s22_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s22_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s22_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s22_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s24_vo": {
+   "lower": 1.5575,
+   "upper": 1.5675
+  },
+  "s24_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s24_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s25_vo": {
+   "lower": 1.5575,
+   "upper": 1.5675
+  },
+  "s25_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s25_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s25_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s27_vo": {
+   "lower": 1.4325,
+   "upper": 1.4425
+  },
+  "s27_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s27_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s28_vo": {
+   "lower": 1.4325,
+   "upper": 1.4425
+  },
+  "s28_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s28_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s28_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s29_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s29_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s29_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s30_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s30_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s30_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s30_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s32_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s32_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s32_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s33_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s33_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s33_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s33_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s35_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s35_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s35_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s36_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s36_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s36_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s36_dvo": {
+   "lower": null,
+   "upper": 0.007
+  },
+  "s37_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s37_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s37_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s38_vo": {
+   "lower": 1.495,
+   "upper": 1.505
+  },
+  "s38_ovm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s38_uvm": {
+   "lower": null,
+   "upper": 0.0
+  },
+  "s38_dvo": {
+   "lower": null,
+   "upper": 0.007
+  }
+ },
+ "llm_triage": false,
+ "include_bulk_opens": true,
+ "perform_optimization": {
+  "merge": true,
+  "collapse": true
+ },
+ "excluded_target": {
+  "contents": [],
+  "components": [
+   {
+    "name": null,
+    "exclusion_reason": null
+   }
+  ],
+  "parameters": [
+   {
+    "name": null,
+    "exclusion_reason": null
+   }
+  ]
+ },
+ "process_model": {
+  "pdk_name": "adsbenchmark generic models (PTM MOSFETs, bip_nom BJTs)",
+  "corner": "typical"
+ }
+}

@@ -106,7 +106,7 @@ library_def_footer
 //      .ENDS [NAME]
 //      .SUBCKT LIB FNAME SNAME [LIBTYPE]
 subckt
-    : subckt_header subckt_content+ subckt_footer;
+    : subckt_header subckt_content* subckt_footer;
 subckt_header
     : SUBCKT ID (node_list)? (PARAM_LIST_START? parameter_list)? end_of_line;
 subckt_content

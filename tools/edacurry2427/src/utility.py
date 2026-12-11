@@ -15,6 +15,16 @@ import edacurry
 from collections import defaultdict
 
 
+def dut_subckt_names(manifest: dict) -> set:
+    """Names of the subcircuits whose elements are enumerated. 'dut_subckts' is set by the tool for a hierarchical
+    DUT (one copy per instance, see hierarchy.py); otherwise 'dut' is used, as a name or a list of names.
+    A set gives exact matches: with a string, 'name in manifest["dut"]' was a substring test."""
+    duts = manifest.get("dut_subckts") or manifest["dut"]
+    if isinstance(duts, str):
+        duts = [duts]
+    return set(duts)
+
+
 class DefectType (StrEnum):
     SHORT = "short"
     OPEN = "open"
@@ -324,16 +334,21 @@ class Optimizer:
             "jfet": ["vto", "vt0", "beta", "lambda", "rd", "rs", "is", "cgs", "cgd"],
             "bjt": ["is", "bf", "vaf", "rb", "rc", "re", "cje", "cjc"]
         }
-        return param_tuple[0].lower() == "m" or param_tuple[0].lower() in target_parameters[comp_category]
+        # Parameters without a name (e.g. "DC 0" in "V1 a b DC 0") and categories without principal parameters
+        # (e.g. independent sources) are not principal parameters
+        if param_tuple[0] is None:
+            return False
+        return param_tuple[0].lower() == "m" or param_tuple[0].lower() in target_parameters.get(comp_category, ())
 
 
     def get_structure(self):
 
         structure = []
+        dut_names = dut_subckt_names(self._manifest_file)
 
         for cont in self._circuit.content:
             # Analyze only the design under test
-            if hasattr(cont, "name") and cont.name in self._manifest_file["dut"]:
+            if hasattr(cont, "name") and cont.name in dut_names:
 
                 signatures = []
                 components = []

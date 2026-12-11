@@ -1,0 +1,49 @@
+{
+  "dut": "bandgap",
+  "dialect": "hspice",
+  "tolerance_limit": 5,
+  "cmp_vars": [
+    "v_idle",
+    "v_bg50",
+    "v_drift"
+  ],
+  "test_limits": {
+    "v_idle": {
+      "lower": null,
+      "upper": 0.01
+    },
+    "v_bg50": {
+      "lower": 1.395,
+      "upper": 1.405
+    },
+    "v_drift": {
+      "lower": null,
+      "upper": 0.007
+    }
+  },
+  "llm_triage": false,
+  "include_bulk_opens": true,
+  "perform_optimization": {
+    "merge": true,
+    "collapse": true
+  },
+  "excluded_target": {
+    "contents": [],
+    "components": [
+      {
+        "name": null,
+        "exclusion_reason": null
+      }
+    ],
+    "parameters": [
+      {
+        "name": null,
+        "exclusion_reason": null
+      }
+    ]
+  },
+  "process_model": {
+    "pdk_name": "adsbenchmark generic models (PTM MOSFETs, bip_nom BJTs)",
+    "corner": "typical"
+  }
+}

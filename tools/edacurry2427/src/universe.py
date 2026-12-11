@@ -1,7 +1,7 @@
 # @author: Christian Checchetti (chris22checchetti@gmail.com
 # The universe class analyses the circuit and provide the defect universe details and the defect universe
 
-from .utility import Optimizer, ComponentCategorizer, ComponentCategory, DefectType
+from .utility import Optimizer, ComponentCategorizer, ComponentCategory, DefectType, dut_subckt_names
 from .models import DefectModel, OpenModel, OpenGateModel, ShortModel, ParametricModel
 
 import sys
@@ -63,9 +63,14 @@ class DefectEngine:
             raise ValueError("[DefectEngine] No manifest provided")
         self._manifest_data = manifest_data
         try:
-            self._dut = manifest_data["dut"]
+            self._dut = dut_subckt_names(manifest_data)
         except KeyError:
             raise ValueError("[DefectEngine] Missing dut target on which to perform the analysis")
+        # Subcircuits defined in the netlist: an instance of one of them is not a defect site
+        self._subckt_names = {c.name.lower() for c in self._circuit.content
+                              if type(c).__name__ == "Subckt" and getattr(c, "name", None)}
+        # Hierarchical DUT: instance path of every per-instance subcircuit copy (see hierarchy.py)
+        self._instance_paths = manifest_data.get("dut_instance_paths") or {}
         try:
             self._excluded_target = manifest_data["excluded_target"]
         except KeyError:
@@ -75,6 +80,13 @@ class DefectEngine:
             self._universe_details = self.process_defects()
         except Exception as e:
             raise Exception(f"[DefectEngine] Unable to analyze circuit to extract defect details: {e}")
+
+
+    # True if the component instantiates a subcircuit defined in the netlist
+    def _is_subckt_instance(self, component) -> bool:
+        name = str(component.name)
+        master = getattr(component, "master", None)
+        return name[:1] in ("X", "x") and isinstance(master, str) and master.lower() in self._subckt_names
 
 
     # Analyses circuit and extract defects metadata
@@ -94,9 +106,16 @@ class DefectEngine:
                 signatures = element[2]
 
                 comp_num = len(components)
-                index = 0
                 defect_metadata = []
-                while index < comp_num:
+                # A for loop: every 'continue' below moves to the next component (with a while loop, the
+                # 'continue' statements that skip a component without W/L or area never advanced the index)
+                for index in range(comp_num):
+                    # Subcircuit instances are not defect sites: the elements of an instantiated subcircuit are
+                    # enumerated in its own definition (one copy per instance for a hierarchical DUT). Instances of
+                    # subcircuits that are not defined in the netlist (e.g. devices wrapped in a subcircuit by a PDK)
+                    # are still classified from the instance name.
+                    if self._is_subckt_instance(components[index]):
+                        continue
                     # Get component category
                     category = ComponentCategorizer.get_category(components[index], True)[0]
                     if category is None:
@@ -851,12 +870,16 @@ class DefectEngine:
                     elif category == ComponentCategory.VCCS or category == ComponentCategory.VCVS or category == ComponentCategory.CCVS or category == ComponentCategory.CCCS or category == ComponentCategory.CURRENT_SOURCE or category == ComponentCategory.VOLTAGE_SOURCE:
                         # Controlled sources (dependent) are considered to be a modeling artifacts and have to be marked as 'No_2427_defects'. Current source and voltage source follows the same rule since they are external components and, consequently, they are not part of the circuitry application
                         no_2427_defect = True
+                        if category in (ComponentCategory.CURRENT_SOURCE, ComponentCategory.VOLTAGE_SOURCE):
+                            rationale = "Excluded from defect injection because this independent source is a stimulus or measurement element of the netlist (e.g. a 0 V source used as an ammeter) with no physical layout realization on silicon"
+                        else:
+                            rationale = "Excluded from defect injection because this controlled source is an abstract mathematical modeling artifact with no physical layout realization on silicon"
                         record = {
                             "No_2427_defect": no_2427_defect,
                             "component_category": category.value,
                             "defect_instance": f"{content.name}.{components[index].name}",
                             # Maintaining 'z_w_j' key name for parsing reasons. 'rationale' would be more appropriate
-                            "z_w_j": "Excluded from defect injection because this controlled source is an abstract mathematical modeling artifact with no physical layout realization on silicon"
+                            "z_w_j": rationale
                         }
                         defect_metadata.append(record)
 
@@ -1684,7 +1707,11 @@ class DefectEngine:
                     else:
                         print(f"[DefectEngine::process_defect] Category {category.value} is still under development. Component {components[index].name} has been excluded from defect injection")
 
-                    index += 1
+                # Hierarchical DUT: instance path of every record (e.g. xi83.xi7.M1) besides the copy name
+                if content.name in self._instance_paths:
+                    for record in defect_metadata:
+                        element = record["defect_instance"].split(".", 1)[1]
+                        record["instance_path"] = f"{self._instance_paths[content.name]}.{element}"
                 defect_universe_raw[content.name] = defect_metadata
 
         print("[DefectEngine::process_defect] Analysis completed")
