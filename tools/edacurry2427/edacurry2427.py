@@ -15,7 +15,7 @@ import edacurry
 import argparse
 
 # Import modules
-from src import Optimizer, DefectEngine, DependencyManager, CampaignDirector, Analyzer, CoverageReportBuilder
+from src import Optimizer, DefectEngine, DependencyManager, CampaignDirector, Analyzer, CoverageReportBuilder, HierarchyUniquifier, dut_subckt_names
 
 
 # Cleaning temporary dirs
@@ -40,16 +40,21 @@ def clean():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="IEEE 2427 compliant tool to perform fault injection")
     parser.add_argument("-dut", "--dut", required=True, help="Name of the design under test on which to perform the analysis")
-    parser.add_argument("-i", "--input", required=True, help="Entry point file for simulation")
+    parser.add_argument("-i", "--input", required=False, help="Entry point file for simulation (not needed with --universe-only)")
     parser.add_argument("-m", "--manifest", required=True, help="Json manifest file used to configure the system")
-    parser.add_argument("-t", "--timeout", required=True, help="Timeout limit in seconds for each simulation")
+    parser.add_argument("-t", "--timeout", required=False, help="Timeout limit in seconds for each simulation (not needed with --universe-only)")
+    parser.add_argument("--universe-only", action="store_true", help="Generate and save the Defect Universe Details only, without simulating")
     args = parser.parse_args()
+    if not args.universe_only and (args.input is None or args.timeout is None):
+        parser.error("-i/--input and -t/--timeout are required unless --universe-only is given")
 
     # Check dependencies : ngspice
-    print("[EDACURRY2427] Checking ngspice dependency...")
-    dependency_manager = DependencyManager()
-    ngspice_path = dependency_manager.get_ngspice_path()
-    print("[EDACURRY2427] Found ngspice\n")
+    ngspice_path = None
+    if not args.universe_only:
+        print("[EDACURRY2427] Checking ngspice dependency...")
+        dependency_manager = DependencyManager()
+        ngspice_path = dependency_manager.get_ngspice_path()
+        print("[EDACURRY2427] Found ngspice\n")
 
 
     print("[EDACURRY2427] Initializing...")
@@ -112,13 +117,14 @@ if __name__ == '__main__':
 
     # Retrieving timeout
     timeout = None
-    try:
-        timeout = int(args.timeout)
-    except Exception as e:
-        raise Exception(f"[EDACURRY2427] Unable to parse timeout value: {e}")
-    if timeout is None:
-        raise ValueError("[EDACURRY2427] Unable to parse timeout value")
-    print(f"[EDACURRY2427] Simulation timeout set to {timeout} seconds\n")
+    if not args.universe_only:
+        try:
+            timeout = int(args.timeout)
+        except Exception as e:
+            raise Exception(f"[EDACURRY2427] Unable to parse timeout value: {e}")
+        if timeout is None:
+            raise ValueError("[EDACURRY2427] Unable to parse timeout value")
+        print(f"[EDACURRY2427] Simulation timeout set to {timeout} seconds\n")
 
 
     # Access DUT directory inside the workspace dir
@@ -154,14 +160,34 @@ if __name__ == '__main__':
             found_circuit_filename = True
 
     if not found_circuit_filename:
-        raise ValueError("Unable to find the specified entry point file for circuit analysis")
-    if not found_entry_point_filename:
+        raise ValueError(f"Unable to find the circuit file tb_{dut} in the workspace of the DUT")
+    if not found_entry_point_filename and not args.universe_only:
         raise ValueError("Unable to find the specified entry point file for circuit analysis")
     print("[EDACURRY2427] Data retrieved\n")
 
     # Add full path to circuit filename
     circuit_filename = str(content_dir/raw_circuit_filename)
-    entry_point_filename = str(content_dir/entry_point_filename)
+    if entry_point_filename:
+        entry_point_filename = str(content_dir/entry_point_filename)
+
+    output_dir = content_dir/"output"
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Hierarchical DUT: one copy of each subcircuit per instance below the DUT instance, so that every defect is
+    # enumerated and injected in one instance only (see src/hierarchy.py). The tool then works on the uniquified
+    # netlist; the entry point keeps including the original file name, which the campaign director replaces.
+    instance_paths = {}
+    dut_instance = manifest_data.get("dut_instance")
+    if dut_instance:
+        print(f"[EDACURRY2427] Hierarchical DUT: uniquifying the subcircuits instantiated below {dut_instance}...")
+        uniquifier = HierarchyUniquifier(circuit_filename, dut_instance)
+        uniquified_filename = output_dir/f"uniquified_{raw_circuit_filename}"
+        dut_subckts, instance_paths = uniquifier.uniquify(uniquified_filename)
+        uniquifier.write_map(output_dir/"hierarchy_map.json")
+        manifest_data["dut_subckts"] = dut_subckts
+        manifest_data["dut_instance_paths"] = instance_paths
+        circuit_filename = str(uniquified_filename)
+        print(f"[EDACURRY2427] {len(dut_subckts)} subcircuit instances; uniquified netlist written to {uniquified_filename}\n")
 
     # Load circuit as AST
     print("[EDACURRY2427] Loading circuit...")
@@ -172,6 +198,13 @@ if __name__ == '__main__':
         raise ValueError(f"Unable to parse circuit file: {e}")
     if circuit is None:
         raise ValueError("Unable to parse circuit file")
+    # The parser stops silently at a construct it does not support (e.g. a '.hdl' line): check that every DUT
+    # subcircuit has been read, instead of producing an incomplete defect universe
+    parsed_subckts = {c.name for c in circuit.content if type(c).__name__ == "Subckt"}
+    missing_subckts = sorted(dut_subckt_names(manifest_data) - parsed_subckts)
+    if missing_subckts:
+        raise ValueError(f"[EDACURRY2427] {len(missing_subckts)} DUT subcircuits not found in the parsed netlist "
+                         f"(e.g. {missing_subckts[:3]}): the netlist may contain a construct that the parser does not support")
     print("[EDACURRY2427] Done\n")
 
     # Run optimizer to merge parallel equivalent components
@@ -184,23 +217,33 @@ if __name__ == '__main__':
     print("[EDACURRY2427] Initializing defect universe...")
     defect_engine = DefectEngine(circuit, circuit_filename, manifest_data)
     print("[EDACURRY2427] Done\n")
+
+    # Retrieving Defect universe. This step also collapses the opens of each two-terminal element (Recommendation
+    # 3.1t, Rule 3.5a), so it comes before the Defect Universe Details are written: the saved details then carry the
+    # collapsed defects with weight 0
+    print("[EDACURRY2427] Retrieving defect universe...")
+    defect_universe = defect_engine.generate_defect_universe()
+    print("[EDACURRY2427] Done\n\n")
+
     print("[EDACURRY2427] Retrieving defect universe details...")
     defect_universe_details = defect_engine.get_universe_details()
     print("[EDACURRY2427] Done\n")
 
     # Saving defect universe details to output directory
-    output_dir = content_dir/"output"
-    os.makedirs(output_dir, exist_ok=True)
     defect_universe_output = output_dir/"defect_universe_details.json"
     print(f"[EDACURRY2427] Writing {defect_universe_output}...")
     with open(defect_universe_output, "w") as f:
         json.dump(defect_universe_details, f, indent=4)
     print("[EDACURRY2427] Done\n")
 
-    # Retrieving Defect universe
-    print("[EDACURRY2427] Retrieving defect universe...")
-    defect_universe = defect_engine.generate_defect_universe()
-    print("[EDACURRY2427] Done\n\n")
+    if args.universe_only:
+        records = [r for recs in defect_universe_details.values() for r in recs]
+        enumerated = [r for r in records if not r.get("No_2427_defect") and "defect_type" in r]
+        by_type = {t: sum(1 for d in defect_universe if str(d.get_record().get_info()["type"]) == t) for t in ("short", "open", "parametric")}
+        print(f"[EDACURRY2427] Defect universe: {len(enumerated)} enumerated defects, {len(defect_universe)} to simulate "
+              f"({by_type['short']} shorts, {by_type['open']} opens, {by_type['parametric']} parametric), "
+              f"{len(records) - len(enumerated)} elements excluded with a rationale\n")
+        sys.exit(0)
     
     # Running simulation
     print("[EDACURRY2427] Creating temporary simulation results directory...")
@@ -267,6 +310,12 @@ if __name__ == '__main__':
     defect_coverage_details = {
         defect.get_info()["defect_record"]["id"] : defect.get_info()["defect_record"] for defect in defect_universe
     }
+    # Hierarchical DUT: instance path besides the name of the per-instance subcircuit copy
+    if instance_paths:
+        for record in defect_coverage_details.values():
+            copy_name, element = str(record["instance_name"]).split(".", 1)
+            if copy_name in instance_paths:
+                record["instance_path"] = f"{instance_paths[copy_name]}.{element}"
     print(f"[EDACURRY2427] Writing {defect_coverage_output}...")
     with open(defect_coverage_output, "w") as f:
         json.dump(defect_coverage_details, f, indent=4)

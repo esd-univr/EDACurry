@@ -5,6 +5,9 @@ from .utility import TechnicalReason
 from .utility import Optimizer
 from .utility import ComponentCategory
 from .utility import ComponentCategorizer
+from .utility import dut_subckt_names
+
+from .hierarchy import HierarchyUniquifier
 
 from .models import DefectModel
 from .models import ShortModel
