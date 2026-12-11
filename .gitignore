@@ -94,6 +94,11 @@ tools/LCPToolkit/storage/models
 tools/LCPToolkit/storage/system_manifest
 tools/LCPToolkit/storage/vector_db
 
+# EDACurry2427 components
+tools/edacurry2427/llm_data
+tools/edacurry2427/optimized netlists
+tools/edacurry2427/workspace
+
 edacurry.cpython-38-darwin.so
 
 
