@@ -14,6 +14,28 @@ from typing import List
 import math
 
 
+# =============================================================================================
+# Constants for the weighting algorithm of hard defects.
+# Source: IEEE Std 2427-2025, Annex E (informative), E.2 "Algorithm for weighting hard defects", p. 87
+# The weighting methodology must be declared in the Defect Coverage Summary (Rule 3.5b, p. 58).
+# =============================================================================================
+UM = 1e-6                                   # 1 µm in metres: the netlist W/L are in metres
+SHORT_WEIGHT_ANY_TO_BULK = 1.0              # Annex E.2: "any-to-bulk short  1" (not multiplied by M, see D41 = 350 + 1)
+DS_SHORT_DS_FACTOR = 0.35                   # Annex E.2: "Drain-source short  (total Width) / Length x 0.35"
+DS_SHORT_MAX_L = 2e-6                       # Rule 3.1m, Example 2 (p. 32)
+DS_LONG_GATE_ZWJ = ("Source-drain shorts are assigned a weight of 0 in this design for transistors with gates "
+                    "longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely")
+CAP_DESIGN_INTENT_MIN = 20e-15              # Annex E.2: threshold C >= 20 fF / C < 20 fF
+CAP_SHORT_REF_DESIGN = 100e-15              # Annex E.2: "capacitance / 100 fF (design-intent capacitors)"
+CAP_SHORT_REF_PARASITIC = 50e-15            # Annex E.2: "capacitance / 50 fF (parasitics between interconnects)"
+
+#Pairs of TERMINALS (roles)
+MOS_SHORT_PAIRS = (("D", "G"), ("D", "S"), ("D", "B"), ("G", "S"), ("G", "B"), ("S", "B"))
+FET3_SHORT_PAIRS = (("D", "G"), ("D", "S"), ("G", "S"))
+
+# If True, any defect with weight 0 and no justification stops the generation (Rule 3.1m)
+STRICT_RULE_3_1M = True
+
 class IdGenerator:
     _defect_number : int
 
@@ -97,6 +119,10 @@ class DefectEngine:
                 index = 0
                 defect_metadata = []
                 while index < comp_num:
+                    # Follow Rule 3.1m to exclude (weight 0 + justification) every component marked as excluded in the manifest file
+                    excluded_reason = None
+                    first_defect_idx = len(defect_metadata)
+
                     # Get component category
                     category = ComponentCategorizer.get_category(components[index], True)[0]
                     if category is None:
@@ -151,9 +177,14 @@ class DefectEngine:
                                     open_weight = 1
                                     short_weight = 1
                             elif category == ComponentCategory.CAPACITOR:
-                                open_weight = 1
+                                open_weight = 1                 # Annex E.2: "Capacitor open: 1 (per terminal)"
                                 if c_param is not None:
-                                    short_weight = float(c_param[1]) / 1e-13
+                                    # Follow Annex E.2 to define weight according to condenser's capacity: C >= 20 fF -> C / 100 fF ; C < 20 fF -> C / 50 fF
+                                    c_val = float(c_param[1])
+                                    if c_val >= CAP_DESIGN_INTENT_MIN:
+                                        short_weight = c_val / CAP_SHORT_REF_DESIGN
+                                    else:
+                                        short_weight = c_val / CAP_SHORT_REF_PARASITIC
                                 else:
                                     short_weight = 1
                             elif category == ComponentCategory.INDUCTOR:
@@ -243,6 +274,9 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 for excluded_param in self._excluded_target["parameters"]:
                                     if excluded_param["name"] is not None and parameter[0].lower() == excluded_param[
@@ -367,10 +401,12 @@ class DefectEngine:
 
                         if w_param is None:
                             print(f"[DefectEngine::process_defects] Channel width parameter not found for component {components[index].name}. Ignored from the defect universe\n")
+                            index += 1          # (Prevent an infinite while loop)
                             continue
 
                         if l_param is None:
                             print(f"[DefectEngine::process_defects] Channel length parameter not found for component {components[index].name}. Ignored from the defect universe\n")
+                            index += 1
                             continue
 
                         # Get component master, if component is allowed to be analysed
@@ -380,48 +416,37 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
                                     break
+
+                        # Components merged during optimization (Rule 3.1l, p. 32)
+                        merged = m_param[1]
 
                         if not no_2427_defect:
                             # Short
-                            # All combinations of coupled-nodes must be considered, so 6 shorts will be generated
-                            # DG - DS - DB - GS - GB - SB
-                            coupled_nodes = ((drain, gate), (drain, source), (drain, bulk), (gate, source), (gate, bulk), (source, bulk))
+                            # Rule 3.1b: "each pair of circuit nodes connected to terminals of a circuit element shall be the site of a short defect".
+                            #  - pairs are identified by terminal ROLE (D,G,S,B);
+                            #  - two terminals on the same node do not form a pair of nodes -> no short site
+                            #  - pairs that land on the same pair of nodes are the same CUT topology -> one single defect (Rec. 3.2p, / Perm. 3.2u) with summed weight (Rule 3.5a, p. 58).
+                            m = int(m_param[1])
+                            w_val = float(w_param[1])
+                            l_val = float(l_param[1])
 
-                            for couple in coupled_nodes:
-                                calculate_weight = True
-                                short_weight = 0
-                                z_w_j = None
+                            def mos_short_weight(a, b):
+                                pair = {a, b}
+                                if "B" in pair:
+                                    # Annex E.2: "any-to-bulk short 1" -- shared bulk, not multiplied by M
+                                    return SHORT_WEIGHT_ANY_TO_BULK, None
+                                if pair == {"D", "S"}:
+                                    if l_val > DS_SHORT_MAX_L:
+                                        return 0.0, DS_LONG_GATE_ZWJ                     # Rule 3.1m
+                                    # Annex E.2: "(total Width) / Length x 0.35"; Sec. 3.5: W/L x scaling factor
+                                    return (w_val / l_val) * DS_SHORT_DS_FACTOR * m, None
+                                # D-G and G-S: Annex E.2 "Drain-gate short / Source-gate short: total Width in µm"
+                                return (w_val / UM) * m, None
 
-                                # Define weights according to the couple
-                                if calculate_weight and source == bulk:
-                                    short_weight = 0
-                                    z_w_j = "Source-bulk short has a weight of 0 because Source and Bulk terminals are nominally connected in the design"
-                                    calculate_weight = False
-
-                                if calculate_weight:
-                                    if couple[1] == gate:
-                                        # weight depends on the channel width
-                                        short_weight = float(w_param[1])
-                                    elif couple[0] == drain and couple[1] == source:
-                                        # If channel is longer than 2 micrometer is statistically impossible to have a short between drain and source
-                                        if l_param[1] > 2e-6:
-                                            short_weight = 0
-                                            z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
-                                        else:
-                                            # weight depends on the channel's aspect ratio
-                                            short_weight = (float(w_param[1]) / float(l_param[1])) * 0.35
-                                    elif couple[1] == bulk:
-                                        # weight is uniform
-                                        short_weight = 1
-
-                                # Components merged during optimization
-                                merged = None
-                                merged = m_param[1]
-
-                                # Generate a short for couple
+                            for site in self._short_sites(
+                                    {"D": drain, "G": gate, "S": source, "B": bulk}, MOS_SHORT_PAIRS, mos_short_weight):
                                 short_defect = {
                                     "No_2427_defect": no_2427_defect,
                                     "component_category": category.value,
@@ -432,12 +457,13 @@ class DefectEngine:
                                     "defect_instance": f"{content.name}.{components[index].name}",
                                     "name": "short_model",
                                     "multiplier": str(int(m_param[1])),
-                                    "weight": short_weight * int(m_param[1]),
-                                    "collapsed": None,
+                                    "weight": site["weight"],
+                                    "collapsed": site["collapsed"],
                                     "merged": merged,
-                                    "z_w_j": z_w_j,
-                                    "n1": couple[0],
-                                    "n2": couple[1],
+                                    "z_w_j": site["z_w_j"],
+                                    "terminals": site["terminals"],     # Rule 3.1g4: terminal names of the short
+                                    "n1": site["n1"],
+                                    "n2": site["n2"],
                                 }
                                 defect_metadata.append(short_defect)
 
@@ -498,7 +524,7 @@ class DefectEngine:
                                 #"circuit": self._circuit,
                                 "defect_id": self._id_generator.generate_id(DefectType.OPEN),
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                "name": "open_model",
+                                "name": "open_gate_model",      # Rule 3.2h: keyword open_gate_model
                                 "multiplier": str(int(m_param[1])),
                                 "weight": weight * int(m_param[1]),
                                 "collapsed": None,
@@ -570,6 +596,9 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -672,6 +701,7 @@ class DefectEngine:
                                 m_param = parameter
                         if area_param is None:
                             print(f"[DefectEngine::process_defects] Area parameter not found for component {components[index].name}. Ignored from the defect universe\n")
+                            index += 1
                             continue
                         if m_param is None:
                             m_param = ("M", 1)
@@ -683,7 +713,7 @@ class DefectEngine:
                         if not no_2427_defect:
                             short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
                             short_defect = {
-                                "No_2427_defect": False,
+                                "No_2427_defect": no_2427_defect,
                                 "component_category": category.value,
                                 "defect_type": DefectType.SHORT,
                                 "open_gate": False,
@@ -702,18 +732,19 @@ class DefectEngine:
                             defect_metadata.append(short_defect)
 
                             # Open defect
+                            # Annex E.2: "Diode open: (1µm)^2 / area"; Rule 3.2g: keyword open_model
                             open_weight = (1e-6 ** 2) / float(area_param[1])
                             open_defect = {
-                                "No_2427_defect": False,
+                                "No_2427_defect": no_2427_defect,
                                 "component_category": category.value,
                                 "defect_type": DefectType.OPEN,
                                 "open_gate": False,
                                 #"circuit": self._circuit,
                                 "defect_id": self._id_generator.generate_id(DefectType.OPEN),
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                "name": "short_model",
+                                "name": "open_model",
                                 "multiplier": str(int(m_param[1])),
-                                "weight": short_weight * int(m_param[1]),
+                                "weight": open_weight * int(m_param[1]),
                                 "collapsed": None,
                                 "merged": merged,
                                 "z_w_j": z_w_j,
@@ -723,16 +754,16 @@ class DefectEngine:
                             defect_metadata.append(open_defect)
 
                             open_defect = {
-                                "No_2427_defect": False,
+                                "No_2427_defect": no_2427_defect,
                                 "component_category": category.value,
                                 "defect_type": DefectType.OPEN,
                                 "open_gate": False,
                                 #"circuit": self._circuit,
                                 "defect_id": self._id_generator.generate_id(DefectType.OPEN),
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                "name": "short_model",
+                                "name": "open_model",
                                 "multiplier": str(int(m_param[1])),
-                                "weight": short_weight * int(m_param[1]),
+                                "weight": open_weight * int(m_param[1]),
                                 "collapsed": None,
                                 "merged": merged,
                                 "z_w_j": z_w_j,
@@ -750,6 +781,9 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 for excluded_param in self._excluded_target["parameters"]:
                                     if excluded_param["name"] is not None and parameter[0].lower() == excluded_param[
@@ -777,7 +811,7 @@ class DefectEngine:
 
                                 if pdk_corner_value_min is not None:
                                     parametric_defect_min = {
-                                        "No_2427_defect": False,
+                                        "No_2427_defect": no_2427_defect,
                                         "component_category": category.value,
                                         "defect_type": DefectType.PARAMETRIC,
                                         "open_gate": False,
@@ -806,7 +840,7 @@ class DefectEngine:
 
                                 if pdk_corner_value_max is not None:
                                     parametric_defect_max = {
-                                        "No_2427_defect": False,
+                                        "No_2427_defect": no_2427_defect,
                                         "component_category": category.value,
                                         "defect_type": DefectType.PARAMETRIC,
                                         #"circuit": self._circuit,
@@ -828,11 +862,10 @@ class DefectEngine:
 
                         else:
                             record = {
-                                "No_2427_defect": True,
+                                "No_2427_defect": no_2427_defect,
                                 "component_category": category.value,
                                 "defect_instance": f"{content.name}.{components[index].name}",
-                                # Maintaining 'z_w_j' key name for parsing reasons. 'rationale' would be more appropriate
-                                "z_w_j": "Excluded from defect injection because this controlled source is an abstract mathematical modeling artifact with no physical layout realization on silicon"
+                                "z_w_j": z_w_j
                             }
                             defect_metadata.append(record)
 
@@ -888,45 +921,28 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"   # [FIX 8]
                                     break
 
                         # Components merged during optimization
-                        merged = None
                         merged = m_param[1]
 
                         if not no_2427_defect:
+                            # Shorts follow the same logic as the MOS transistors (Rule 3.1b, Rec. 3.2p, Rule 3.5a)
+                            m = int(m_param[1])
 
-                            # Short
-                            # All combinations of coupled-nodes for a 3-terminal MESFET: DG - DS - GS
-                            coupled_nodes = ((drain, gate), (drain, source), (gate, source))
-                            for couple in coupled_nodes:
-                                calculate_weight = True
-                                short_weight = 0
-                                z_w_j = None
+                            def fet3_short_weight(a, b):
+                                if w_param is not None and l_param is not None:
+                                    if {a, b} == {"D", "S"}:
+                                        if float(l_param[1]) > DS_SHORT_MAX_L:
+                                            return 0.0, DS_LONG_GATE_ZWJ
+                                        return (float(w_param[1]) / float(l_param[1])) * DS_SHORT_DS_FACTOR * m, None
+                                    return (float(w_param[1]) / UM) * m, None
+                                if area_param is not None:
+                                    return math.sqrt(float(area_param[1]) / (UM ** 2)) * m, None
+                                return 1.0 * m, None                                          # Annex E.2: "Default short or open: 1"
 
-                                if calculate_weight and couple[0] == couple[1]:
-                                    short_weight = 0
-                                    z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
-                                    calculate_weight = False
-
-                                if calculate_weight:
-                                    if w_param is not None and l_param is not None:
-                                        if couple[1] == gate or couple[0] == gate:
-                                            short_weight = float(w_param[1])
-                                        elif couple[0] == drain and couple[1] == source:
-                                            if float(l_param[1]) > 2e-6:
-                                                short_weight = 0
-                                                z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
-                                            else:
-                                                short_weight = (float(w_param[1]) / float(l_param[1])) * 0.35
-                                    elif area_param is not None:
-                                        short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
-                                    else:
-                                        # Default fallback value precised by the standard
-                                        short_weight = 1.0
-
+                            for site in self._short_sites({"D": drain, "G": gate, "S": source}, FET3_SHORT_PAIRS, fet3_short_weight):
                                 short_defect = {
                                     "No_2427_defect": no_2427_defect,
                                     "component_category": category.value,
@@ -937,12 +953,13 @@ class DefectEngine:
                                     "defect_instance": f"{content.name}.{components[index].name}",
                                     "name": "short_model",
                                     "multiplier": str(int(m_param[1])),
-                                    "weight": short_weight * int(m_param[1]),
-                                    "collapsed": None,
+                                    "weight": site["weight"],
+                                    "collapsed": site["collapsed"],
                                     "merged": merged,
-                                    "z_w_j": z_w_j,
-                                    "n1": couple[0],
-                                    "n2": couple[1]
+                                    "z_w_j": site["z_w_j"],
+                                    "terminals": site["terminals"],
+                                    "n1": site["n1"],
+                                    "n2": site["n2"]
                                 }
                                 defect_metadata.append(short_defect)
 
@@ -1021,6 +1038,9 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -1143,45 +1163,30 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"   # [FIX 8]
                                     break
 
                         # Components merged during optimization
-                        merged = None
                         merged = m_param[1]
 
                         if not no_2427_defect:
-                            # Short
-                            # All combinations of coupled-nodes must be considered (3 shorts for 3-terminal BJT, 6 shorts if substrate is present)
+                            # Short -- role-based pairs, same-node pairs are not short sites (Rule 3.1b),
+                            # pairs on the same nodes are collapsed with summed weight (Rec. 3.2p, Rule 3.5a).
+                            m = int(m_param[1])
+                            bjt_terminals = {"C": collector, "B": base, "E": emitter}
+                            bjt_pairs = [("C", "B"), ("C", "E"), ("B", "E")]
                             if substrate is not None:
-                                coupled_nodes = (
-                                    (collector, base), (collector, emitter), (collector, substrate),
-                                    (base, emitter), (base, substrate), (emitter, substrate)
-                                )
-                            else:
-                                coupled_nodes = ((collector, base), (collector, emitter), (base, emitter))
+                                bjt_terminals["SUB"] = substrate
+                                bjt_pairs += [("C", "SUB"), ("B", "SUB"), ("E", "SUB")]
 
-                            for couple in coupled_nodes:
-                                calculate_weight = True
-                                short_weight = 0
-                                z_w_j = None
+                            def bjt_short_weight(a, b):
+                                if "SUB" in (a, b):
+                                    return 1.0 * m, None            # Substrate short has uniform weight
+                                if area_param is not None:
+                                    return math.sqrt(float(area_param[1]) / (UM ** 2)) * m, None
+                                return 1.0 * m, None                # Annex E.2: "Default short or open: 1"
 
-                                if calculate_weight and couple[0] == couple[1]:
-                                    short_weight = 0
-                                    z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
-                                    calculate_weight = False
-
-                                if calculate_weight:
-                                    if substrate is not None and couple[1] == substrate:
-                                        # Substrate short has uniform weight
-                                        short_weight = 1.0
-                                    elif area_param is not None:
-                                        short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
-                                    else:
-                                        # Default fallback value precised by the standard
-                                        short_weight = 1.0
-
+                            for site in self._short_sites(bjt_terminals, bjt_pairs, bjt_short_weight):
                                 short_defect = {
                                     "No_2427_defect": no_2427_defect,
                                     "component_category": category.value,
@@ -1192,12 +1197,13 @@ class DefectEngine:
                                     "defect_instance": f"{content.name}.{components[index].name}",
                                     "name": "short_model",
                                     "multiplier": str(int(m_param[1])),
-                                    "weight": short_weight * int(m_param[1]),
-                                    "collapsed": None,
+                                    "weight": site["weight"],
+                                    "collapsed": site["collapsed"],
                                     "merged": merged,
-                                    "z_w_j": z_w_j,
-                                    "n1": couple[0],
-                                    "n2": couple[1]
+                                    "z_w_j": site["z_w_j"],
+                                    "terminals": site["terminals"],
+                                    "n1": site["n1"],
+                                    "n2": site["n2"]
                                 }
                                 defect_metadata.append(short_defect)
 
@@ -1308,6 +1314,9 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -1430,50 +1439,32 @@ class DefectEngine:
                         # Get component master, if component is allowed to be analysed
                         if not no_2427_defect:
                             comp_master = signatures[index][0]
-
                             # Check if the component instance (through the component master) has to be excluded in reference of the manifest
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    short_weight = 0
-                                    z_w_j = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
                                     break
 
                         # Components merged during optimization
-                        merged = None
                         merged = m_param[1]
 
                         if not no_2427_defect:
-                            # Short
-                            # All combinations of coupled-nodes for a 3-terminal JFET: DG - DS - GS
-                            coupled_nodes = ((drain, gate), (drain, source), (gate, source))
+                            # Short -- same logic as the MOS transistors (Rule 3.1b, Rec. 3.2p, Rule 3.5a)
+                            m = int(m_param[1])
 
-                            for couple in coupled_nodes:
-                                calculate_weight = True
-                                short_weight = 0
-                                z_w_j = None
+                            def jfet_short_weight(a, b):
+                                if w_param is not None and l_param is not None:
+                                    if {a, b} == {"D", "S"}:
+                                        if float(l_param[1]) > DS_SHORT_MAX_L:
+                                            return 0.0, DS_LONG_GATE_ZWJ
+                                        return (float(w_param[1]) / float(l_param[1])) * DS_SHORT_DS_FACTOR * m, None
+                                    return (float(w_param[1]) / UM) * m, None
+                                if area_param is not None:
+                                    return math.sqrt(float(area_param[1]) / (UM ** 2)) * m, None
+                                return 1.0 * m, None                                          # Annex E.2: "Default short or open: 1"
 
-                                if calculate_weight and couple[0] == couple[1]:
-                                    short_weight = 0
-                                    z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
-                                    calculate_weight = False
-
-                                if calculate_weight:
-                                    if w_param is not None and l_param is not None:
-                                        if couple[1] == gate or couple[0] == gate:
-                                            short_weight = float(w_param[1])
-                                        elif couple[0] == drain and couple[1] == source:
-                                            if float(l_param[1]) > 2e-6:
-                                                short_weight = 0
-                                                z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
-                                            else:
-                                                short_weight = (float(w_param[1]) / float(l_param[1])) * 0.35
-                                    elif area_param is not None:
-                                        short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
-                                    else:
-                                        # Default fallback value precised by the standard
-                                        short_weight = 1.0
-
+                            for site in self._short_sites({"D": drain, "G": gate, "S": source}, FET3_SHORT_PAIRS, jfet_short_weight):
                                 short_defect = {
                                     "No_2427_defect": no_2427_defect,
                                     "component_category": category.value,
@@ -1484,12 +1475,13 @@ class DefectEngine:
                                     "defect_instance": f"{content.name}.{components[index].name}",
                                     "name": "short_model",
                                     "multiplier": str(int(m_param[1])),
-                                    "weight": short_weight * int(m_param[1]),
-                                    "collapsed": None,
+                                    "weight": site["weight"],
+                                    "collapsed": site["collapsed"],
                                     "merged": merged,
-                                    "z_w_j": z_w_j,
-                                    "n1": couple[0],
-                                    "n2": couple[1]
+                                    "z_w_j": site["z_w_j"],
+                                    "terminals": site["terminals"],
+                                    "n1": site["n1"],
+                                    "n2": site["n2"]
                                 }
                                 defect_metadata.append(short_defect)
 
@@ -1568,6 +1560,9 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
+                                weight = 1.0
+                                calculate_weight = True
+                                z_w_j = None
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -1617,8 +1612,7 @@ class DefectEngine:
 
                                 # MAX
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(
-                                        category, "MAX", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None)
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -1657,11 +1651,62 @@ class DefectEngine:
                     else:
                         print(f"[DefectEngine::process_defect] Category {category.value} is still under development. Component {components[index].name} has been excluded from defect injection")
 
+                    # Manifest exclusion: weight 0 + justification on all defects of the component (Rule 3.1m)
+                    if excluded_reason is not None:
+                        for d in defect_metadata[first_defect_idx:]:
+                            if "weight" in d:
+                                d["weight"] = 0
+                                d["z_w_j"] = excluded_reason
+
                     index += 1
                 defect_universe_raw[content.name] = defect_metadata
 
+        # [FIX 9] Rule 3.1m: every defect excluded with weight 0 must have a justification.
+        missing = [d["defect_id"] for defs in defect_universe_raw.values() for d in defs
+                   if "weight" in d and d["weight"] == 0 and not d.get("z_w_j")]
+        if missing:
+            msg = f"[DefectEngine::process_defect] Rule 3.1m violated: {len(missing)} defects with weight 0 and no justification: {missing}"
+            if STRICT_RULE_3_1M:
+                raise ValueError(msg)
+            print(msg)
+
         print("[DefectEngine::process_defect] Analysis completed")
         return defect_universe_raw
+
+
+    # Short sites of a multi-terminal element.
+    #   terminals : {role: node}, e.g. {"D": "net1", "G": "net2", ...}
+    #   pairs     : role pairs, e.g. (("D","G"), ("D","S"), ...)
+    #   weight_fn : (role_a, role_b) -> (weight already multiplied by M where needed, justification or None)
+    # - Rule 3.1b: only pairs of DISTINCT nodes are short sites.
+    # - Rec. 3.2p / Perm. 3.2u: pairs on the same nodes = same CUT topology -> one defect.
+    # - Rule 3.5a: the weight of the collapsed defect is the sum of the weights.
+    @staticmethod
+    def _short_sites(terminals: dict, pairs, weight_fn) -> list:
+        sites = {}
+        for a, b in pairs:
+            n1, n2 = terminals.get(a), terminals.get(b)
+            if n1 is None or n2 is None or n1 == n2:
+                continue
+            weight, zwj = weight_fn(a, b)
+            key = frozenset((n1, n2))
+            site = sites.get(key)
+            if site is None:
+                site = {"n1": n1, "n2": n2, "terminals": [], "weight": 0.0, "zwj": [], "count": 0}
+                sites[key] = site
+            site["terminals"].append(f"{a}-{b}")
+            site["weight"] += weight
+            site["count"] += 1
+            if zwj:
+                site["zwj"].append(zwj)
+        return [{
+            "n1": s["n1"],
+            "n2": s["n2"],
+            "terminals": "+".join(s["terminals"]),
+            "weight": s["weight"],
+            "collapsed": s["count"] if s["count"] > 1 else None,
+            "z_w_j": " ".join(s["zwj"]) if s["weight"] == 0 and s["zwj"] else None,
+        } for s in sites.values()]
 
 
     # Defect builder: generates a defect object from the defect metadata

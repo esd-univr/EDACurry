@@ -31,6 +31,9 @@ def clean():
         if os.path.exists(ngspice_netlists_dir):
             shutil.rmtree(ngspice_netlists_dir)
             print("[EDACURRY2427] ngspice_netlists directory removed")
+        if os.path.exists(output_dir):
+            shutil.rmtree(output_dir)
+            print("[EDACURRY2427] output_dir directory removed")
         print("\n")
     except Exception as e:
         print(f"[EDACURRY2427] Unable to remove temporary directory: {e}\n")
