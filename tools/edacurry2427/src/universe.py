@@ -23,8 +23,7 @@ UM = 1e-6                                   # 1 µm in metres: the netlist W/L a
 SHORT_WEIGHT_ANY_TO_BULK = 1.0              # Annex E.2: "any-to-bulk short  1" (not multiplied by M, see D41 = 350 + 1)
 DS_SHORT_DS_FACTOR = 0.35                   # Annex E.2: "Drain-source short  (total Width) / Length x 0.35"
 DS_SHORT_MAX_L = 2e-6                       # Rule 3.1m, Example 2 (p. 32)
-DS_LONG_GATE_ZWJ = ("Source-drain shorts are assigned a weight of 0 in this design for transistors with gates "
-                    "longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely")
+DS_LONG_GATE_ZWJ = ("Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely")
 CAP_DESIGN_INTENT_MIN = 20e-15              # Annex E.2: threshold C >= 20 fF / C < 20 fF
 CAP_SHORT_REF_DESIGN = 100e-15              # Annex E.2: "capacitance / 100 fF (design-intent capacitors)"
 CAP_SHORT_REF_PARASITIC = 50e-15            # Annex E.2: "capacitance / 50 fF (parasitics between interconnects)"
@@ -35,6 +34,18 @@ FET3_SHORT_PAIRS = (("D", "G"), ("D", "S"), ("G", "S"))
 
 # If True, any defect with weight 0 and no justification stops the generation (Rule 3.1m)
 STRICT_RULE_3_1M = True
+
+# Terminal names by category, in the order of the SPICE nodes (Rules 3.1f2 and 3.1g4)
+TERMINAL_NAMES = {
+    "mosfet": ("D", "G", "S", "B"),
+    "bjt": ("C", "B", "E", "S"),
+    "mesfet": ("D", "G", "S"),
+    "jfet": ("D", "G", "S"),
+    "diode": ("A", "K"),
+    "resistor": ("1", "2"),
+    "capacitor": ("1", "2"),
+    "inductor": ("1", "2"),
+}
 
 class IdGenerator:
     _defect_number : int
@@ -88,6 +99,7 @@ class DefectEngine:
             self._dut = manifest_data["dut"]
         except KeyError:
             raise ValueError("[DefectEngine] Missing dut target on which to perform the analysis")
+        self._dut_names = {self._dut} if isinstance(self._dut, str) else set(self._dut)
         try:
             self._excluded_target = manifest_data["excluded_target"]
         except KeyError:
@@ -111,7 +123,7 @@ class DefectEngine:
         for element in structure:
             content = element[0]
             # Check if analysis must be performed
-            if content.name in self._dut:
+            if content.name in self._dut_names:
                 components = element[1]
                 signatures = element[2]
 
@@ -132,9 +144,10 @@ class DefectEngine:
                     #calculate_weight = True
                     no_2427_defect = False
                     z_w_j = None
-                    if components[index].name in self._excluded_target["components"][0]:
+                    excluded_components = self._excluded_entries("components")
+                    if components[index].name in excluded_components:
                         no_2427_defect = True
-                        z_w_j = f"Component {components[index].name} is marked as excluded from analysis by the manifest file"
+                        z_w_j = self._exclusion_text(f"Component {components[index].name} is marked as excluded from analysis by the manifest file", excluded_components[components[index].name])
 
                     # Defect generation
                     # TWO-TERMINAL DIPOLE
@@ -233,6 +246,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": nodes[0],
                                 "n2": nodes[0],
+                                "terminal_index": 0,
                             }
                             defect_metadata.append(open_defect)
 
@@ -252,6 +266,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": nodes[1],
                                 "n2": nodes[1],
+                                "terminal_index": 1,
                             }
                             defect_metadata.append(open_defect)
 
@@ -277,13 +292,16 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
+                                # Parametric defects only on the principal parameters (Rec. 3.2r, Note 3)
+                                if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
+                                    continue
                                 # Check if parameter is marked as excluded
                                 for excluded_param in self._excluded_target["parameters"]:
                                     if excluded_param["name"] is not None and parameter[0].lower() == excluded_param[
                                         "name"].lower():
                                         calculate_weight = False
                                         weight = 0
-                                        z_w_j = f"Parameter {parameter[0]} is excluded from analysis by the manifest file"
+                                        z_w_j = self._exclusion_text(f"Parameter {parameter[0]} is excluded from analysis by the manifest file", excluded_param.get("exclusion_reason"))
                                         break
 
                                 # Check if parameter is a parasitic element
@@ -297,7 +315,7 @@ class DefectEngine:
                                 # For every parameter, both deviation directions have to be defined
                                 # MIN
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_min = 0
@@ -326,7 +344,7 @@ class DefectEngine:
 
                                 # MAX
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -416,7 +434,7 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    excluded_reason = self._exclusion_text(f"{comp_master} component is excluded by the analysis as indicated in the manifest file", excl_cont.get("exclusion_reason"))
                                     break
 
                         # Components merged during optimization (Rule 3.1l, p. 32)
@@ -468,6 +486,8 @@ class DefectEngine:
                                 defect_metadata.append(short_defect)
 
                             # Open
+                            # Each open carries "terminal_index": the injection must disconnect ONLY that terminal (Rule 3.1a, p. 27: an open in each terminal),
+                            # even when two terminals share the same node.
                             # Inject an open on every terminal with uniform weight. Bulk needs a reduced weight of 0.2 because it is the least likely defect.
                             # Gate open must be modeled as two separate defects (OpenModel and OpenGateModel), each with a weight of 0.5
 
@@ -491,6 +511,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": drain,
                                 "n2": drain,
+                                "terminal_index": 0,
                             }
                             defect_metadata.append(drain_open_defect)
 
@@ -513,6 +534,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": gate,
                                 "n2": gate,
+                                "terminal_index": 1,
                             }
                             defect_metadata.append(gate_open_defect)
 
@@ -533,7 +555,8 @@ class DefectEngine:
                                 "d_node": drain,
                                 "g_node": gate,
                                 "s_node" : source,
-                                "g_new_node" : f"{gate}_open"
+                                "g_new_node" : f"{gate}_open",
+                                "terminal_index": 1     # gate = terminal 1 (D G S B)
                             }
                             defect_metadata.append(gate_open_gate_defect)
 
@@ -556,6 +579,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": source,
                                 "n2": source,
+                                "terminal_index": 2,
                             }
                             defect_metadata.append(source_open_defect)
 
@@ -582,6 +606,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": bulk,
                                 "n2": bulk,
+                                "terminal_index": 3,
                             }
                             defect_metadata.append(bulk_open_defect)
 
@@ -599,13 +624,15 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
+                                if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
+                                    continue
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
                                         if excluded_param["name"] is not None and parameter[0].lower() == excluded_param["name"].lower():
                                             calculate_weight = False
                                             weight = 0
-                                            z_w_j = f"Parameter {parameter[0]} is excluded from analysis by the manifest file"
+                                            z_w_j = self._exclusion_text(f"Parameter {parameter[0]} is excluded from analysis by the manifest file", excluded_param.get("exclusion_reason"))
                                             break
 
                                 # Check if parameter is a parasitic element
@@ -617,7 +644,7 @@ class DefectEngine:
                                         z_w_j = "Multiplier parameter"
                                 # MIN
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), parametric_defects_params)
+                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), parametric_defects_params, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_min = 0
@@ -646,7 +673,7 @@ class DefectEngine:
 
                                 # MAX
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), parametric_defects_params)
+                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), parametric_defects_params, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -750,6 +777,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": nodes[0],
                                 "n2": nodes[0],
+                                "terminal_index": 0,
                             }
                             defect_metadata.append(open_defect)
 
@@ -769,6 +797,7 @@ class DefectEngine:
                                 "z_w_j": z_w_j,
                                 "n1": nodes[1],
                                 "n2": nodes[1],
+                                "terminal_index": 1,
                             }
                             defect_metadata.append(open_defect)
 
@@ -784,13 +813,15 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
+                                if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
+                                    continue
                                 # Check if parameter is marked as excluded
                                 for excluded_param in self._excluded_target["parameters"]:
                                     if excluded_param["name"] is not None and parameter[0].lower() == excluded_param[
                                         "name"].lower():
                                         calculate_weight = False
                                         weight = 0
-                                        z_w_j = f"Parameter {parameter[0]} is excluded from analysis by the manifest file"
+                                        z_w_j = self._exclusion_text(f"Parameter {parameter[0]} is excluded from analysis by the manifest file", excluded_param.get("exclusion_reason"))
                                         break
 
                                 # Check if parameter is a parasitic element
@@ -804,7 +835,7 @@ class DefectEngine:
                                 # For every parameter, both deviation directions have to be defined
                                 # MIN
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_min = 0
@@ -833,7 +864,7 @@ class DefectEngine:
 
                                 # MAX
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -921,7 +952,7 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"   # [FIX 8]
+                                    excluded_reason = self._exclusion_text(f"{comp_master} component is excluded by the analysis as indicated in the manifest file", excl_cont.get("exclusion_reason"))
                                     break
 
                         # Components merged during optimization
@@ -984,7 +1015,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": drain,
-                                "n2": drain
+                                "n2": drain,
+                                "terminal_index": 0
                             }
                             defect_metadata.append(drain_open_defect)
 
@@ -1004,7 +1036,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": gate,
-                                "n2": gate
+                                "n2": gate,
+                                "terminal_index": 1
                             }
                             defect_metadata.append(gate_open_defect)
 
@@ -1024,7 +1057,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": source,
-                                "n2": source
+                                "n2": source,
+                                "terminal_index": 2
                             }
                             defect_metadata.append(source_open_defect)
 
@@ -1041,6 +1075,8 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
+                                if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
+                                    continue
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
@@ -1048,7 +1084,7 @@ class DefectEngine:
                                                 excluded_param["name"].lower():
                                             calculate_weight = False
                                             weight = 0
-                                            z_w_j = f"Parameter {parameter[0]} is excluded from analysis by the manifest file"
+                                            z_w_j = self._exclusion_text(f"Parameter {parameter[0]} is excluded from analysis by the manifest file", excluded_param.get("exclusion_reason"))
                                             break
 
                                 # Check if parameter is a parasitic element
@@ -1062,7 +1098,7 @@ class DefectEngine:
 
                                 # MIN
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_min = 0
@@ -1091,7 +1127,7 @@ class DefectEngine:
 
                                 # MAX
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -1163,7 +1199,7 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"   # [FIX 8]
+                                    excluded_reason = self._exclusion_text(f"{comp_master} component is excluded by the analysis as indicated in the manifest file", excl_cont.get("exclusion_reason"))
                                     break
 
                         # Components merged during optimization
@@ -1232,7 +1268,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": collector,
-                                "n2": collector
+                                "n2": collector,
+                                "terminal_index": 0
                             }
                             defect_metadata.append(collector_open_defect)
 
@@ -1252,7 +1289,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": base,
-                                "n2": base
+                                "n2": base,
+                                "terminal_index": 1
                             }
                             defect_metadata.append(base_open_defect)
 
@@ -1272,7 +1310,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": emitter,
-                                "n2": emitter
+                                "n2": emitter,
+                                "terminal_index": 2
                             }
                             defect_metadata.append(emitter_open_defect)
 
@@ -1300,7 +1339,8 @@ class DefectEngine:
                                     "merged": merged,
                                     "z_w_j": z_w_j,
                                     "n1": substrate,
-                                    "n2": substrate
+                                    "n2": substrate,
+                                    "terminal_index": 3
                                 }
                                 defect_metadata.append(substrate_open_defect)
 
@@ -1317,13 +1357,15 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
+                                if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
+                                    continue
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
                                         if excluded_param["name"] is not None and parameter[0].lower() == excluded_param["name"].lower():
                                             calculate_weight = False
                                             weight = 0
-                                            z_w_j = f"Parameter {parameter[0]} is excluded from analysis by the manifest file"
+                                            z_w_j = self._exclusion_text(f"Parameter {parameter[0]} is excluded from analysis by the manifest file", excluded_param.get("exclusion_reason"))
                                             break
 
                                 # Check if parameter is a parasitic element
@@ -1336,7 +1378,7 @@ class DefectEngine:
 
                                 # MIN
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(category, "MIN", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_min = 0
@@ -1366,7 +1408,7 @@ class DefectEngine:
                                 # MAX
                                 if parameter[0].lower() != "m":
                                     deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(
-                                        category, "MAX", float(parameter[1]), None)
+                                        category, "MAX", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -1443,7 +1485,7 @@ class DefectEngine:
                             excluded_contents = self._excluded_target["contents"]
                             for excl_cont in excluded_contents:
                                 if comp_master == excl_cont["name"]:
-                                    excluded_reason = f"{comp_master} component is excluded by the analysis as indicated in the manifest file"
+                                    excluded_reason = self._exclusion_text(f"{comp_master} component is excluded by the analysis as indicated in the manifest file", excl_cont.get("exclusion_reason"))
                                     break
 
                         # Components merged during optimization
@@ -1506,7 +1548,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": drain,
-                                "n2": drain
+                                "n2": drain,
+                                "terminal_index": 0
                             }
                             defect_metadata.append(drain_open_defect)
 
@@ -1526,7 +1569,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": gate,
-                                "n2": gate
+                                "n2": gate,
+                                "terminal_index": 1
                             }
                             defect_metadata.append(gate_open_defect)
 
@@ -1546,7 +1590,8 @@ class DefectEngine:
                                 "merged": merged,
                                 "z_w_j": z_w_j,
                                 "n1": source,
-                                "n2": source
+                                "n2": source,
+                                "terminal_index": 2
                             }
                             defect_metadata.append(source_open_defect)
 
@@ -1563,13 +1608,15 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
+                                if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
+                                    continue
                                 # Check if parameter is marked as excluded
                                 if len(self._excluded_target["parameters"]) > 0:
                                     for excluded_param in self._excluded_target["parameters"]:
                                         if excluded_param["name"] is not None and parameter[0].lower() == excluded_param["name"].lower():
                                             calculate_weight = False
                                             weight = 0
-                                            z_w_j = f"Parameter {parameter[0]} is excluded from analysis by the manifest file"
+                                            z_w_j = self._exclusion_text(f"Parameter {parameter[0]} is excluded from analysis by the manifest file", excluded_param.get("exclusion_reason"))
                                             break
 
                                 # Check if parameter is a parasitic element
@@ -1583,7 +1630,7 @@ class DefectEngine:
                                 # MIN
                                 if parameter[0].lower() != "m":
                                     deviation_corner, pdk_corner_value_min = ComponentCategorizer.get_pdk_corner_value(
-                                        category, "MIN", float(parameter[1]), None)
+                                        category, "MIN", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_min = 0
@@ -1612,7 +1659,7 @@ class DefectEngine:
 
                                 # MAX
                                 if parameter[0].lower() != "m":
-                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None)
+                                    deviation_corner, pdk_corner_value_max = ComponentCategorizer.get_pdk_corner_value(category, "MAX", float(parameter[1]), None, parameter[0])
                                 else:
                                     deviation_corner = None
                                     pdk_corner_value_max = 0
@@ -1661,7 +1708,15 @@ class DefectEngine:
                     index += 1
                 defect_universe_raw[content.name] = defect_metadata
 
-        # [FIX 9] Rule 3.1m: every defect excluded with weight 0 must have a justification.
+        # Rule 3.1g4 (p. 30): for an open, use the name of the terminal and not only its index
+        for defs in defect_universe_raw.values():
+            for d in defs:
+                if "terminal_index" in d:
+                    names = TERMINAL_NAMES.get(d.get("component_category"), ())
+                    if d["terminal_index"] is not None and d["terminal_index"] < len(names):
+                        d["terminal"] = names[d["terminal_index"]]
+
+        # Rule 3.1m: every defect excluded with weight 0 must have a justification.
         missing = [d["defect_id"] for defs in defect_universe_raw.values() for d in defs
                    if "weight" in d and d["weight"] == 0 and not d.get("z_w_j")]
         if missing:
@@ -1672,6 +1727,16 @@ class DefectEngine:
 
         print("[DefectEngine::process_defect] Analysis completed")
         return defect_universe_raw
+
+
+    def _excluded_entries(self, key: str) -> dict:
+        entries = self._excluded_target.get(key) or []
+        return {e["name"]: e.get("exclusion_reason") for e in entries if isinstance(e, dict) and e.get("name")}
+
+
+    @staticmethod
+    def _exclusion_text(base: str, reason) -> str:
+        return f"{base}: {reason}" if reason else base
 
 
     # Short sites of a multi-terminal element.
@@ -1744,6 +1809,7 @@ class DefectEngine:
                         defect_data["g_node"],
                         defect_data["s_node"],
                         defect_data["g_new_node"],
+                        terminal_index=defect_data.get("terminal_index", 1),
                     )
 
                 else:
@@ -1758,7 +1824,8 @@ class DefectEngine:
                         defect_data["merged"],
                         defect_data["z_w_j"],
                         defect_data["n1"],
-                        defect_data["n2"]
+                        defect_data["n2"],
+                        terminal_index=defect_data.get("terminal_index"),
                     )
 
             elif defect_data["defect_type"] == DefectType.PARAMETRIC:
@@ -1799,3 +1866,40 @@ class DefectEngine:
     # Get universe details
     def get_universe_details(self):
         return self._universe_details
+
+
+    # Rule 3.1f: for each circuit element of the application circuitry, the Defect Universe Details must state instance name, node of each terminal with its type, element type and "No_2427_defect"
+    def get_element_details(self) -> dict:
+        elements = {}
+        for content, components, signatures in self._optimizer.get_structure():
+            if content.name not in self._dut_names:
+                continue
+            excluded_components = self._excluded_entries("components")
+            excluded_contents = self._excluded_entries("contents")
+            rows = []
+            for comp, sig in zip(components, signatures):
+                category = ComponentCategorizer.get_category(comp, True)
+                cat = category[0].value if category else "unknown"
+                names = TERMINAL_NAMES.get(cat, ())
+                nodes = list(sig[1])
+                terminals = {(names[i] if i < len(names) else f"T{i}"): n for i, n in enumerate(nodes)}
+                if cat in ("resistor", "capacitor", "inductor", "diode") and len(nodes) > 2:
+                    terminals = {names[0]: nodes[0], names[1]: nodes[1], "bulk (ignored)": nodes[2]}
+                no_2427 = comp.name in excluded_components or cat in (
+                    "vccs", "vcvs", "cccs", "ccvs", "current_source", "voltage_source")
+                row = {
+                    "instance_name": f"{content.name}.{comp.name}",
+                    "element_type": cat,
+                    "model": sig[0],
+                    "terminals": terminals,
+                    "multiplier": next((p[1] for p in sig[2] if str(p[0]).lower() == "m"), 1),
+                    "No_2427_defect": no_2427,
+                }
+                if comp.name in excluded_components:
+                    row["exclusion_reason"] = excluded_components[comp.name]
+                elif sig[0] in excluded_contents:
+                    row["excluded_master"] = sig[0]
+                    row["exclusion_reason"] = excluded_contents[sig[0]]
+                rows.append(row)
+            elements[content.name] = rows
+        return elements

@@ -80,8 +80,8 @@ def _execute_simulation(slot_id: int, log_queue: mp.Queue, defect : DefectModel,
         print("\n")
 
     # Save the defected netlist alongside the original one to perform injection
-    path_name = circuit_path
-    defected_netlist = path_name.replace(raw_circuit_filename, f"@{defect_id}_{raw_circuit_filename}")
+    # Name is built on the folder + file name
+    defected_netlist = str(Path(circuit_path).parent / f"@{defect_id}_{raw_circuit_filename}")
     try:
         with open (defected_netlist, "w") as file:
             print(f"[CampaignDirector::execute_simulation] Writing {defected_netlist}...")
@@ -109,9 +109,7 @@ def _execute_simulation(slot_id: int, log_queue: mp.Queue, defect : DefectModel,
             break
         index += 1
 
-    defected_entry_point_filename = entry_point_filename
-    raw_ep_filename = entry_point_filename.split("/")[-1].split(".")[0]
-    defected_entry_point_filename = defected_entry_point_filename.replace(raw_ep_filename, f"@{defect_id}_{raw_ep_filename}")
+    defected_entry_point_filename = str(Path(entry_point_filename).parent / f"@{defect_id}_{Path(entry_point_filename).name}")
     try:
         with open (defected_entry_point_filename, "w") as file:
             file.writelines(entry_point_content)
@@ -302,13 +300,28 @@ class CampaignDirector:
                 defect_id = defect.get_info()["defect_record"]["id"]
                 try:
                     # Wait for single simulation completion
+                    sim_output = result.get(timeout)
                     res = {
                         "target" : defect_id,
                         "timeout_limit_exceeded" : False,
-                        "simulation_result" : result.get(timeout)
+                        # the worker returns the string "[SIMULATION ERROR] ..." when the simulation fails.
+                        # It is consequently flagged: the Analyzer classifies it as "unknown" (Rule 3.3f, Note 1)
+                        "simulation_error" : isinstance(sim_output, str) and sim_output.startswith("[SIMULATION ERROR]"),
+                        "simulation_result" : sim_output
                     }
                     report_holder.append(res)
-                except Exception:
+                except Exception as worker_error:
+                    # Only mp.TimeoutError is a timeout. Any other exception comes from the worker before the simulation (injection, netlist/entry point writing):
+                    # no simulation was attempted, so the defect must stay  "unsimulated" and not "unknown" (Rule 3.3f, Note 1: "unknown" = an attempt was made to simulate it)
+                    if not isinstance(worker_error, mp.TimeoutError):
+                        report_holder.append({
+                            "target" : defect_id,
+                            "timeout_limit_exceeded" : False,
+                            "simulation_attempted" : False,
+                            "error" : str(worker_error),
+                            "simulation_result" : ""
+                        })
+                        continue
                     tmp_log = Path(self._tmp_log_dir) / f"{defect_id}_log.txt"
                     if tmp_log.exists():
                         try:
@@ -409,9 +422,8 @@ class CampaignDirector:
                 print(warning)
             print("\n")
 
-        circuit_path = self._circuit_path
-        circuit_name = circuit_path.split("/")[-1].split(".")[0]
-        circuit_path = circuit_path.replace(circuit_name, f"@golden_simulation_{circuit_name}")
+        # Temporary file name built on folder + file name
+        circuit_path = str(Path(self._circuit_path).parent / f"@golden_simulation_{Path(self._circuit_path).name}")
         try:
             with open(circuit_path, "w") as f:
                 f.write(ngspice_netlist)
@@ -436,9 +448,7 @@ class CampaignDirector:
                 break
             index += 1
 
-        entry_point = self._entry_point_filename
-        raw_ep_filename = entry_point.split("/")[-1].split(".")[0]
-        entry_point = entry_point.replace(raw_ep_filename, f"@golden_simulation_{raw_ep_filename}")
+        entry_point = str(Path(self._entry_point_filename).parent / f"@golden_simulation_{Path(self._entry_point_filename).name}")     # [C4]
         try:
             with open(entry_point, "w") as file:
                 file.writelines(entry_point_content)
@@ -459,21 +469,16 @@ class CampaignDirector:
             }
 
         except BaseException as e:
+            # Without the golden reference the test limits do not exist and the detection status of every defect is meaningless (Rule 3.3a): the campaign must stop with a clear message
             print(f"[CampaignDirector::run_golden_simulation] Simulation halted: {e}")
             golden_log_file = Path(self._tmp_log_dir) / "golden_simulation_log.txt"
+            log_tail = ""
             if golden_log_file.exists():
-                golden_log_content = None
-                with open(golden_log_file, "r") as file:
-                    golden_log_content = file.read()
-                if golden_log_content is None:
-                    raise Exception(f"[CampaignDirector::run_golden_simulation] FATAL ERROR: {golden_log_file} is empty\n")
-                    res = {
-                        "target": "golden simulation",
-                        "timeout_limit_exceeded": True,
-                        "simulation_result": golden_log_content
-                    }
-            else:
-                raise Exception(f"[CampaignDirector::run_golden_simulation] FATAL ERROR: Unable to find golden simulation log file: {golden_log_file}\n")
+                with open(golden_log_file, "r", encoding="utf-8", errors="ignore") as file:
+                    log_tail = file.read()[-2000:]
+            self._clean_tmp_files(False)
+            raise Exception(f"[CampaignDirector::run_golden_simulation] FATAL ERROR: the golden simulation did not complete ({e}). "
+                            f"Defect coverage cannot be computed without the defect-free reference. Last log lines:\n{log_tail}")
 
         self._clean_tmp_files(False)
         return res

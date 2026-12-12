@@ -3,7 +3,7 @@
 
 from typing import List, Optional, Dict, Any
 from .models import DefectModel
-from .utility import DetectionStatus
+from .utility import DetectionStatus, TechnicalReason
 from .injector import Injector
 from .llm_manager import LlmManager
 from pathlib import Path
@@ -101,7 +101,11 @@ def _execute_triage_worker(
         circuit_netlist_content: str,
         entry_point_content: str,
         triage_output_dir: str | Path,
-        llama_server_url: str
+        llama_server_url: str,
+        detection_status: str = "undetected",
+        fixed_category: Optional[str] = None,
+        fingerprint: Optional[dict] = None,
+        measurements: str = ""
     ) -> None:
     # Redirect worker stdout and stderr to the dedicated Textual UI panel
     stream = WorkerStdoutStream(slot_id, log_queue)
@@ -113,69 +117,101 @@ def _execute_triage_worker(
     print(f"[Analyzer::llm_triage] Starting diagnostic workflow for defect @{defect_id}...\n")
 
     try:
-        # Prompt structure: System instructions specifying role, constraints and output schema
+        # Prompt indications against IEEE 2427:
+        #  - for "unknown" the category is NOT chosen by the LLM: it is fixed by the Analyzer from the run (Rec. 3.3m) and the LLM only explains it;
+        #  - "potentially/structurally undetectable" only with one of the reasons listed by Rules 3.4d/3.4e
+        #  - the model must not invent node voltages that don't appear in the logs
         system_content = """You are an expert in analog IC design, SPICE simulation engines (ngspice), and the IEEE Std 2427-2025 defect modeling standard.
-    Your role is to diagnose why an injected circuit defect was not detected by a testbench or why the simulation failed.
+            Your role is to explain why an injected circuit defect was not detected by the testbench, or why its simulation produced no result, and to PROPOSE a classification that will be reviewed by a human engineer.
 
-    STRICT INSTRUCTIONS:
-    1. Output Format:
-        - Output EXCLUSIVELY a single valid JSON object.
-        - Do NOT wrap in markdown code blocks (no ```json or ```).
-        - Do NOT output any introductory text, explanation, or conversational closing.
-        - Text Encoding: Use raw plain ASCII text only. NEVER use LaTeX math mode, subscripts, superscripts, backslashes, or Unicode formatting for variable/node names (e.g., always write "v_bg_val" or "xi79.net011", never $v_{bg\\_val}$).
+            STRICT INSTRUCTIONS:
+            1. Output Format:
+                - Output EXCLUSIVELY a single valid JSON object.
+                - Do NOT wrap in markdown code blocks (no ```json or ```).
+                - Do NOT output any introductory text, explanation, or conversational closing.
+                - Text Encoding: Use raw plain ASCII text only. NEVER use LaTeX math mode, subscripts, superscripts, backslashes, or Unicode formatting for variable/node names (e.g., always write "v_bg_val" or "xi79.net011").
 
-    2. IEEE Std 2427-2025 Classification Rules:
-        - "simulator_issue": ngspice numerical solver convergence failures (e.g., non-convergence at DC op, singular matrix, timestep too small).
-        - "computer_issue": Platform/infrastructure failures (e.g., wall-clock timeout exceeded, memory exhaustion / OOM, process SIGKILL).
-        - "test_issue": SPICE measurement failure (e.g., .MEAS directive failed to find trigger/target threshold, uninitialized output vector).
-        - "structurally_undetectable": Device/branch is cut off, permanently OFF, unpowered, or functionally inactive during the measurement window (e.g., power-down, sleep, reset, or clamp transistors during active functional test).
-        - "potentially_undetectable": Device is actively conducting and on the functional path, but its defect effect is masked by strong negative feedback, common-mode rejection, or operational amplifier saturation.
-        - "within_tolerance": Device is actively conducting and perturba branch currents, but the resulting numerical delta at the monitored output remains strictly inside nominal tolerance bounds.
+            2. Defects with detection status "unknown" (the simulation produced no result):
+                - The cause has ALREADY been determined by the tool from the run and is given as FIXED_CATEGORY. Copy it verbatim into "category". Do not change it.
+                - simulator_issue = convergence failure, singular matrix, timestep too small; computer_issue = wall-clock timeout, memory exhaustion, killed process; test_issue = the measurement (.MEAS) produced no value.
+                - Set "undetectability_category" to null and explain the cause in "technical_reason".
 
-    3. Remediation Constraints:
-        - For completed simulations where defect is undetected, DO NOT suggest SPICE solver options tuning (e.g., gmin stepping, itl1, itl4, reltol, abstol, or transient timestep reduction).
-        - If a defect is "structurally_undetectable" due to an inactive mode, the remediation MUST propose modifying test stimuli to exercise that state (e.g., toggling power-down/disable pins).
-        - If "within_tolerance" or "potentially_undetectable", propose tighter limits, IDDQ / quiescent current monitoring, or probing internal bias nodes."""
+            3. Defects with detection status "undetected" (simulation completed, every measured value inside the test limits). Choose exactly ONE category:
+                - "within_tolerance": the DEFAULT. The defect is simply not detected by the current test. Use it whenever the defect could be detected by ANY allowed stimulus or measurement, including operating modes or time windows already present in the testbench stimulus but not measured (e.g. a power-down phase).
+                - "potentially_undetectable": only with one of these reasons (IEEE 2427 Rule 3.4d), written verbatim in "undetectability_category":
+                    OPEN_IN_PARALLEL (open in one of N identical elements in parallel, indistinguishable from process variation)
+                    SHORT_IN_SERIES (short in one of N identical elements in series, indistinguishable from process variation)
+                    TEST_ACCESS (detection is prevented by the impact of test access - the impact MUST be stated)
+                    REDUNDANCY (defect in circuitry that is redundant to improve yield)
+                    OTHER (the explanation MUST be stated)
+                - "structurally_undetectable": only if NO allowed test could ever detect the defect, with one of these reasons (IEEE 2427 Rule 3.4e), written verbatim in "undetectability_category":
+                    REDUNDANCY (defect in circuitry that is redundant to improve yield)
+                    UNUSED_OUTPUT (open to an unused output)
+                    TIE_INPUT_SHORT (short across a resistor that ties an input to a rail)
+                    EQUAL_POTENTIAL_SHORT (short between two nodes that are logically prevented from having differing voltages)
+                    DISALLOWED_STIMULUS (could only be detected by a stimulus that is not allowed - state WHICH stimulus and WHY it is not allowed)
+                    OTHER (the explanation MUST be stated)
+                - A device being OFF during the measurement window is NOT by itself a reason for "structurally_undetectable": if another allowed operating mode would expose the defect, the category is "within_tolerance".
+                - Resistors, capacitors and diodes cannot be "cut off": never use that argument for them.
+
+            4. Evidence:
+                - Base your analysis only on the netlist, the testbench and the logs provided. If node voltages or currents are not printed in the logs, do NOT invent them: say that they are not available and lower "confidence".
+                - Numbers: use ONLY the values given in "TEST LIMITS AND MEASURED VALUES" and in "DEFECT METADATA" (e.g. "defective_value", "typical_value", "weight", "multiplier"). Never estimate or recompute percentages, limits or parameter deviations.
+                - "multiplier" (M) > 1 means M devices in parallel; an injected open disconnects the terminal of ALL of them, so it is never an open "in one of N in parallel".
+
+            5. Remediation Constraints:
+                - Do NOT suggest SPICE solver options tuning (gmin stepping, itl1, itl4, reltol, abstol, timestep reduction) for completed simulations.
+                - Propose concrete, allowed test improvements: an additional .MEAS in an existing time window or operating mode, supply-current (IDDQ, quiescent supply current) monitoring, probing an internal node, or tighter limits."""
 
         # Prompt user content: providing Circuit Topology, Top Entry Point, Defect Metadata, Golden Run & Defect Run
         user_content = f"""Compare and diagnose the following analog circuit defect run.
 
-    --- SIMULATOR ENTRY POINT (TOP-LEVEL TESTBENCH) ---
-    {entry_point_content}
+            --- DETECTION STATUS (determined by the tool) ---
+            STATUS: {detection_status}
+            FIXED_CATEGORY: {fixed_category if fixed_category else "none (choose according to rule 3)"}
 
-    --- CIRCUIT NETLIST TOPOLOGY ---
-    {circuit_netlist_content}
+            --- TEST LIMITS AND MEASURED VALUES (computed by the tool: do not recompute or invent them) ---
+            {measurements if measurements else "not available"}
 
-    --- DEFECT METADATA (IEEE STD 2427) ---
-    {json.dumps(defect_info, indent=2)}
+            --- SIMULATOR ENTRY POINT (TOP-LEVEL TESTBENCH) ---
+            {entry_point_content}
 
-    --- NOMINAL GOLDEN SIMULATION LOG ---
-    {golden_simulation}
+            --- CIRCUIT NETLIST TOPOLOGY ---
+            {circuit_netlist_content}
 
-    --- DEFECTIVE SIMULATION LOG ---
-    {defect_simulation}
+            --- DEFECT METADATA (IEEE STD 2427) ---
+            {json.dumps(defect_info, indent=2, ensure_ascii=False)}
 
-    --- DIAGNOSTIC WORKFLOW ---
-    1. Trace the affected device's terminal voltages during the .MEAS measurement window (check gate, drain, source, and control signals like disable/enable).
-    2. Determine if the instance is actively conducting or cut off / disabled.
-    3. Select the IEEE Std 2427-2025 category accordingly.
+            --- NOMINAL GOLDEN SIMULATION LOG ---
+            {golden_simulation}
 
-    --- REQUIRED JSON OUTPUT SCHEMA ---
-    {{
-        "defect_id": "{defect_id}",
-        "diagnosis_type": "unknown_triage" | "undetected_analysis",
-        "circuit_state_analysis": "<Brief deduction: verify terminal voltages/currents during the .MEAS window and confirm if instance is conducting or cut off/inactive>",
-        "category": "simulator_issue" | "computer_issue" | "test_issue" | "structurally_undetectable" | "potentially_undetectable" | "within_tolerance",
-        "technical_reason": "<Concise physical breakdown explaining why simulation halted or why output metric remained within tolerance>",
-        "suggested_remediation": "<Actionable circuit or testbench remediation adhering to system prompt rules>"
-    }}"""
+            --- DEFECTIVE SIMULATION LOG ---
+            {defect_simulation}
+
+            --- DIAGNOSTIC WORKFLOW ---
+            1. Identify the affected element and its role in the circuit; check the stimulus (including control signals like disable/enable) over the WHOLE simulation, not only during the .MEAS window.
+            2. Using only the available evidence, decide whether the defect could be exposed by an allowed stimulus or measurement.
+            3. Select the category according to the system rules.
+
+            --- REQUIRED JSON OUTPUT SCHEMA ---
+            {{
+                "defect_id": "{defect_id}",
+                "diagnosis_type": "unknown_triage" | "undetected_analysis",
+                "circuit_state_analysis": "<Brief deduction based only on available evidence; state explicitly what is not available>",
+                "category": "simulator_issue" | "computer_issue" | "test_issue" | "within_tolerance" | "potentially_undetectable" | "structurally_undetectable",
+                "undetectability_category": null | "<one of the reasons listed in rule 3, verbatim>",
+                "category_explanation": "<required for TEST_ACCESS, DISALLOWED_STIMULUS and OTHER, otherwise empty>",
+                "confidence": "low" | "medium" | "high",
+                "technical_reason": "<Concise physical breakdown explaining why simulation halted or why output metric remained within tolerance>",
+                "suggested_remediation": "<Actionable circuit or testbench remediation adhering to system prompt rules>"
+            }}"""
 
         triage_prompt = f"""<|im_start|>system
-        {system_content}<|im_end|>
-        <|im_start|>user
-        {user_content}<|im_end|>
-        <|im_start|>assistant
-        """
+                {system_content}<|im_end|>
+                <|im_start|>user
+                {user_content}<|im_end|>
+                <|im_start|>assistant
+                """
 
 
         print(f"[Analyzer::llm_triage] Sending prompt for defect @{defect_id} to llama-server {llama_server_url}...")
@@ -207,8 +243,16 @@ def _execute_triage_worker(
         parsed_json = None
         try:
             parsed_json = json.loads(cleaned_res)
+            # For "unknown" the category fixed by the tool always wins over the LLM's (Rec. 3.3m)
+            if fixed_category:
+                parsed_json["category"] = fixed_category
+                parsed_json["undetectability_category"] = None
+            # Fields for review and for recognizing the defect if the IDs change between universes
+            parsed_json["detection_status"] = detection_status
+            parsed_json["fingerprint"] = fingerprint
+            parsed_json["review_status"] = "unreviewed"      # the engineer sets it to "confirmed" or "rejected"
             print(f"[Analyzer::llm_triage] Successfully parsed JSON diagnosis for @{defect_id}:\n")
-            triage_output = json.dumps(parsed_json, indent=4)
+            triage_output = json.dumps(parsed_json, indent=4, ensure_ascii=False)
             print(triage_output, "\n")
 
             # Save triage output into triage output folder
@@ -246,7 +290,8 @@ class Analyzer:
     _dashboard_app: Optional[TriageDashboard]
 
     def __init__(self, defect_universe, tolerance_limit, cmp_vars, simulation_results_dir, github_token, circuit_path,
-                 entry_point_path, netlist_dir, output_dir):
+                 entry_point_path, netlist_dir, output_dir, accept_unreviewed_llm_classification : bool = False,
+                 test_limits : Optional[dict] = None):
         if defect_universe is None:
             raise ValueError("[Analyzer] Initialization error: no defect universe has been provided")
         self._defect_universe_dict = {
@@ -292,6 +337,41 @@ class Analyzer:
         self._manager = None
         self._dashboard_app = None
 
+        # If False (default) the LLM's "potentially/structurally undetectable" classifications are applied only after review (review_status = "confirmed" in the triage file); until then they stay a proposal.
+        # They remove weight from the denominator of the detectable coverage (Rule 3.4c) and Rules 3.4d/3.4e require a stated reason for each defect: an automatic, unverified classification must not change it.
+        # To pass from the manifest: "accept_unreviewed_llm_classification".
+        self._accept_unreviewed = bool(accept_unreviewed_llm_classification)
+
+        # Optional absolute limits per variable, e.g. {"v_bg_off": {"lower": -0.05, "upper": 0.05}}.
+        # A ±tolerance% relative to golden is meaningless for quantities with a nominal value close to 0 (output in power-down, leakage current). From the manifest: "test_limits".
+        self._test_limits = test_limits or {}
+
+    # Data identifying a defect independently of its ID (the IDs change when the universe changes)
+    @staticmethod
+    def _fingerprint(defect) -> dict:
+        rec = defect.get_info()["defect_record"]
+        return {
+            "instance_name": rec.get("instance_name"),
+            "type": str(rec.get("type")),
+            "model_name": rec.get("model_name"),
+            "node_terminals": list(rec.get("node_terminals") or [])
+        }
+
+    # Reads the triage file only if it refers to this defect (same fingerprint)
+    def _load_valid_triage(self, defect_id: str) -> Optional[dict]:
+        path = Path(self._triage_output_dir) / f"triage@{defect_id}.json"
+        if not path.exists() or defect_id not in self._defect_universe_dict:
+            return None
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            print(f"[Analyzer::analyze] Warning: unable to read {path}: {e}")
+            return None
+        if data.get("fingerprint") != self._fingerprint(self._defect_universe_dict[defect_id]):
+            return None
+        return data
+
     def _extract_metric_value(self, log_content: str, var_name: str) -> Optional[float]:
         pattern = rf"{re.escape(var_name)}\s*(?:=|\s)\s*([+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"
         match = re.search(pattern, log_content)
@@ -331,22 +411,30 @@ class Analyzer:
                             self._circuit_netlist_content,
                             self._entry_point_content,
                             self._triage_output_dir,
-                            llama_server_url
+                            llama_server_url,
+                            status,
+                            fixed_category,
+                            self._fingerprint(self._defect_universe_dict[target]),
+                            measurements
                         ),
                     ),
                 )
-                for idx, (target, golden_log, defect_log) in enumerate(undetected_defects)
+                for idx, (target, golden_log, defect_log, status, fixed_category, measurements) in enumerate(undetected_defects)
             ]
 
             for target, async_res in async_results:
                 try:
                     async_res.get()
                 except Exception as e:
-                    log_queue.put(f"[Analyzer] Un error occurred while analyzing {target}: {e}")
+                    log_queue.put((0, f"[Analyzer] An error occurred while analyzing {target}: {e}"))
                 finally:
                     completed_count += 1
                     if self._dashboard_app:
                         self._dashboard_app.title = f"LLM Triage Status: {completed_count}/{total_items} processed"
+
+        except Exception as e:
+            log_queue.put((0, f"[Analyzer] Triage aborted: {type(e).__name__}: {e}. Press Ctrl+C to exit"))
+            raise
 
         finally:
             if self._dashboard_app:
@@ -391,17 +479,61 @@ class Analyzer:
         self._pool.join()
         self._manager.shutdown()
 
+    # Text of the reason for the "unknown" status, determined from the run (Rec. 3.3m and its NOTE:
+    # convergence failure = simulator, timeout = computer system, failed measurement = test)
+    _UNKNOWN_REASON_TEXT = {
+        TechnicalReason.COMPUTER_ISSUE: "The simulation was stopped by the wall-clock timeout: computer system problem (IEEE 2427 Rec. 3.3m)",
+        TechnicalReason.SIMULATOR_ISSUE: "The simulation terminated with a simulator error: simulator problem (IEEE 2427 Rec. 3.3m)",
+        TechnicalReason.TEST_ISSUE: "The simulation completed but the measurement produced no value: test problem (IEEE 2427 Rec. 3.3m)",
+    }
+
+    # Values computed by the tool, passed to the LLM: prevent invented limits and percentages
+    def _format_measurements(self, text_res: str, cmp_dict: dict, active_vars: list) -> str:
+        lines = []
+        for var in active_vars:
+            measured = self._extract_metric_value(text_res, var)
+            lines.append(f"{var}: golden = {cmp_dict[var]['value']:.6e}, pass limits = "
+                         f"[{cmp_dict[var]['lower_limit']:.6e}, {cmp_dict[var]['upper_limit']:.6e}], "
+                         f"defective run = {f'{measured:.6e}' if measured is not None else 'not available'}")
+        return "\n    ".join(lines)
+
+    # Deterministic consistency check between the reason of Rules 3.4d/3.4e and the defect actually injected.
+    # Returns the reason for incompatibility, or None. Applied before review: the reviewer only sees plausible proposals
+    def _inapplicable_reason(self, defect_id: str, sub_category) -> Optional[str]:
+        rec = self._defect_universe_dict[defect_id].get_info()["defect_record"]
+        dtype = str(rec.get("type"))
+        element = rec.get("component_category")
+        sub = str(sub_category or "").strip().upper().replace(" ", "_")
+        if sub in ("OPEN_IN_PARALLEL", "OPEN IN ONE OF N IN PARALLEL"):
+            # Rule 3.4d: "Open in one of N in parallel" presupposes an open in ONE of the N elements (Perm. 3.2s, 3.2v).
+            # The tool injects the open on the terminal of the whole element (all M devices / merged elements)
+            # and does not exercise 3.2s: the case does not apply to any defect of the universe.
+            return "the injected open disconnects all parallel devices (no 1-of-N open is injected, Perm. 3.2s not exercised)"
+        if sub == "SHORT_IN_SERIES":
+            # Rule 3.4d with Perm. 3.2w (R, L, C) and 3.2x (MOS): only for a short across one of N elements in series
+            if dtype != "short" or element not in ("resistor", "capacitor", "inductor", "mosfet"):
+                return f"'short in one of N in series' does not apply to a {dtype} defect on a {element} (Perm. 3.2w/3.2x)"
+        if sub in ("EQUAL_POTENTIAL_SHORT", "TIE_INPUT_SHORT") and dtype != "short":
+            return f"{sub} applies only to short defects (Rule 3.4e), not to a {dtype} defect"
+        if sub == "TIE_INPUT_SHORT" and element != "resistor":
+            return "a short across a tie resistor requires a resistor (Rule 3.4e)"
+        if sub == "UNUSED_OUTPUT" and dtype != "open":
+            return f"'open to an unused output' applies only to open defects (Rule 3.4e), not to a {dtype} defect"
+        return None
+
+
     def analyze(self):
         print("[Analyzer::analyze] Analyzing JSON files...")
 
-        undetected_defects = []
+        # (target, golden_log, defect_log, detection_status, fixed_category, measurements)
+        triage_queue = []
 
         simulation_files = [f for f in os.listdir(self._simulation_results_dir) if f.endswith(".json") and f != "golden_report.json"]
 
         cmp_dict = {var: {"value": None} for var in self._cmp_vars}
 
         try:
-            with open(self._golden_report_file, "r") as gs_file:
+            with open(self._golden_report_file, "r", encoding="utf-8") as gs_file:
                 gs_file_content = gs_file.read()
         except Exception as e:
             raise Exception(f"[Analyzer::analyze] Unable to access golden report file: {e}")
@@ -410,6 +542,13 @@ class Analyzer:
             extracted_val = self._extract_metric_value(gs_file_content, var)
             if extracted_val is not None:
                 cmp_dict[var]["value"] = extracted_val
+                if var in self._test_limits:
+                    # absolute limits declared in the manifest
+                    cmp_dict[var]["lower_limit"] = float(self._test_limits[var]["lower"])
+                    cmp_dict[var]["upper_limit"] = float(self._test_limits[var]["upper"])
+                    if not (cmp_dict[var]["lower_limit"] <= extracted_val <= cmp_dict[var]["upper_limit"]):
+                        raise Exception(f"[Analyzer::analyze] FATAL ERROR: the golden value of '{var}' ({extracted_val}) is outside the limits declared in test_limits: the defect-free circuit would fail the test")
+                    continue
                 delta = abs(extracted_val) * (self._tolerance_limit / 100.0)
                 if delta == 0.0:
                     delta = 1e-12
@@ -419,47 +558,67 @@ class Analyzer:
             else:
                 print(f"[Analyzer::analyze] Warning: metric '{var}' was not found in nominal golden simulation output and has been ignored")
 
+        # Without any reference metric every defect would end up "undetected" without warning
+        active_vars = [v for v in self._cmp_vars if cmp_dict[v]["value"] is not None]
+        if not active_vars:
+            raise Exception("[Analyzer::analyze] FATAL ERROR: none of the metrics in cmp_vars was found in the golden simulation. Without test limits the detection status cannot be determined (Rule 3.3a)")
+
         for simulation_file in simulation_files:
             file_path = self._simulation_results_dir / simulation_file
-            with open(file_path, "r") as f:
+            with open(file_path, "r", encoding="utf-8") as f:
                 content = json.load(f)
-                text_res = content.get("simulation_result", "")
-                target_defect = content["target"]
+            text_res = content.get("simulation_result", "") or ""
+            target_defect = content["target"]
+            if target_defect not in self._defect_universe_dict:
+                print(f"[Analyzer::analyze] Warning: {simulation_file} refers to {target_defect}, which is not in the current defect universe. Ignored")
+                continue
+            record = self._defect_universe_dict[target_defect].get_record()
 
-                if content.get("timeout_limit_exceeded", False):
-                    self._defect_universe_dict[target_defect].get_record().set_detection_status(DetectionStatus.UNKNOWN)
-                    undetected_defects.append((target_defect, gs_file_content, text_res))
+            # Simulation never attempted (due to injection failure): the status stays "unsimulated" (Rule 3.3f, Note 1)
+            if content.get("simulation_attempted") is False:
+                record.set_technical_reason(f"Simulation not attempted: {content.get('error', 'unknown error')}")
+                continue
+
+            fixed_reason = None
+            if content.get("timeout_limit_exceeded", False):
+                fixed_reason = TechnicalReason.COMPUTER_ISSUE
+            elif content.get("simulation_error", False) or text_res.startswith("[SIMULATION ERROR]"):
+                if re.search(r"time\s*-?\s*out|timed\s+out", text_res, re.IGNORECASE):
+                    fixed_reason = TechnicalReason.COMPUTER_ISSUE
                 else:
-                    is_detected = False
-                    for var in self._cmp_vars:
-                        if cmp_dict[var]["value"] is None:
-                            continue
+                    fixed_reason = TechnicalReason.SIMULATOR_ISSUE
+            else:
+                is_detected = False
+                missing_vars = []
+                for var in active_vars:
+                    f_value = self._extract_metric_value(text_res, var)
+                    if f_value is None:
+                        missing_vars.append(var)
+                    elif f_value < cmp_dict[var]["lower_limit"] or f_value > cmp_dict[var]["upper_limit"]:
+                        is_detected = True
+                        break
 
-                        f_value = self._extract_metric_value(text_res, var)
-                        if f_value is not None:
-                            if f_value < cmp_dict[var]["lower_limit"] or f_value > cmp_dict[var]["upper_limit"]:
-                                is_detected = True
-                                break
+                if is_detected:
+                    record.set_detection_status(DetectionStatus.DETECTED)
+                    continue
+                if missing_vars:
+                    fixed_reason = TechnicalReason.TEST_ISSUE
 
-                    if is_detected:
-                        self._defect_universe_dict[target_defect].get_record().set_detection_status(DetectionStatus.DETECTED)
-                    else:
-                        self._defect_universe_dict[target_defect].get_record().set_detection_status(DetectionStatus.UNDETECTED)
-                        undetected_defects.append((target_defect, gs_file_content, text_res))
+            if fixed_reason is not None:
+                # The reason of the "unknown" is deterministic: it is not delegated to the LLM
+                record.set_detection_status(DetectionStatus.UNKNOWN)
+                record.set_undetectability_reason(fixed_reason.value)
+                record.set_technical_reason(self._UNKNOWN_REASON_TEXT[fixed_reason])
+                triage_queue.append((target_defect, gs_file_content, text_res, DetectionStatus.UNKNOWN.value, fixed_reason.value,
+                                     self._format_measurements(text_res, cmp_dict, active_vars)))
+            else:
+                record.set_detection_status(DetectionStatus.UNDETECTED)
+                triage_queue.append((target_defect, gs_file_content, text_res, DetectionStatus.UNDETECTED.value, None,
+                                     self._format_measurements(text_res, cmp_dict, active_vars)))
 
-        # Check if some undetected defect has already been processed by llm triage in a previous run and omit it
-        to_be_processed = []
-        processed_elements = []
-        for file in os.listdir(self._triage_output_dir):
-            if file.endswith(".json"):
-                id = file.split("@")[1].split(".")[0]
-                processed_elements.append(id)
-
-        # Converting processed_elements list in a set for a more efficient comparison
-        processed_elements_set = set(processed_elements)
-        for defect in undetected_defects:
-            if defect[0] not in processed_elements_set:
-                to_be_processed.append(defect)
+        # A defect is skipped only if a triage file exists and it refers to the same defect (fingerprint).
+        # The timeouts (computer_issue) are not sent to the LLM to save time: the cause is certain and the log, interrupted, contains nothing to diagnose
+        to_be_processed = [d for d in triage_queue if d[4] != TechnicalReason.COMPUTER_ISSUE.value and self._load_valid_triage(d[0]) is None]
 
         # Start parallel LLM triage on undetected / unknown runs
         if len(to_be_processed) > 0:
@@ -474,21 +633,57 @@ class Analyzer:
             finally:
                 self._llm_manager.stop_llama_server()
 
-        # Adjust record info
-        success_triage_index = 0
-        for file in os.listdir(self._triage_output_dir):
-            if file.endswith(".json"):
-                # Update check index
-                success_triage_index += 1
+        failed_triage = 0
+        proposals_pending = 0
+        auto_rejected = 0
+        for target, _, _, status, fixed_category, _ in triage_queue:
+            if fixed_category == TechnicalReason.COMPUTER_ISSUE.value:
+                continue           # Reason and explanation already set. Triage not needed
+            data = self._load_valid_triage(target)
+            if data is None:
+                failed_triage += 1
+                continue
+            record = self._defect_universe_dict[target].get_record()
+            record.set_suggested_remediation(data.get("suggested_remediation"))
+            llm_reason = data.get("technical_reason") or ""
 
-                # Update defect record info
-                json_data = json.load(open(self._triage_output_dir / file))
-                self._defect_universe_dict[json_data["defect_id"]].get_record().set_undetectability_reason(json_data["category"])
-                self._defect_universe_dict[json_data["defect_id"]].get_record().set_technical_reason(json_data["technical_reason"])
-                self._defect_universe_dict[json_data["defect_id"]].get_record().set_suggested_remediation(json_data["suggested_remediation"])
+            if status == DetectionStatus.UNKNOWN.value:
+                # the reason stays the fixed one; the LLM only provides the explanation
+                record.set_technical_reason(f"{self._UNKNOWN_REASON_TEXT[TechnicalReason(fixed_category)]}. LLM diagnosis: {llm_reason}")
+                continue
 
-        undet_def_qt = len(undetected_defects)
-        if success_triage_index != undet_def_qt:
-            print(f"\n[Analyzer::analyze] Warning: LLM triage failed for {undet_def_qt - success_triage_index} undetected defects\n")
+            category = data.get("category")
+            sub_category = data.get("undetectability_category")
+            explanation = data.get("category_explanation") or ""
+            review = str(data.get("review_status", "unreviewed")).lower()
+
+            if category in (TechnicalReason.POTENTIALLY_UNDETECTABLE.value, TechnicalReason.STRUCTURALLY_UNDETECTABLE.value) and review != "rejected":
+                # Reason incompatible with the injected defect is discarded automatically, even if "confirmed"
+                problem = self._inapplicable_reason(target, sub_category)
+                if problem:
+                    auto_rejected += 1
+                    record.set_undetectability_reason(TechnicalReason.WITHIN_TOLERANCE.value)
+                    record.set_technical_reason(f"[LLM proposal rejected by the tool: {category} / {sub_category}: {problem}] {llm_reason}".strip())
+                    continue
+                if review == "confirmed" or self._accept_unreviewed:
+                    try:
+                        record.set_undetectability_reason(category, sub_category)
+                        record.set_technical_reason(f"{explanation} {llm_reason}".strip())
+                        continue
+                    except ValueError as e:
+                        print(f"[Analyzer::analyze] Warning: {target}: classification not compliant with Rules 3.4d/3.4e ({e}); kept as a proposal")
+                # unreviewed proposal: the defect stays "undetected", the proposal stays visible
+                proposals_pending += 1
+                record.set_technical_reason(f"[LLM proposal not reviewed: {category} / {sub_category}] {explanation} {llm_reason}".strip())
+            else:
+                record.set_undetectability_reason(TechnicalReason.WITHIN_TOLERANCE.value)
+                record.set_technical_reason(llm_reason)
+
+        if failed_triage:
+            print(f"\n[Analyzer::analyze] Warning: LLM triage failed for {failed_triage} undetected/unknown defects\n")
+        if auto_rejected:
+            print(f"[Analyzer::analyze] {auto_rejected} LLM classifications discarded because incompatible with the injected defect (Rules 3.4d/3.4e)")
+        if proposals_pending:
+            print(f"[Analyzer::analyze] {proposals_pending} 'potentially/structurally undetectable' proposals await review (set \"review_status\": \"confirmed\" or \"rejected\" in the files in {self._triage_output_dir})")
 
         print("[Analyzer::analyze] Analysis concluded")
