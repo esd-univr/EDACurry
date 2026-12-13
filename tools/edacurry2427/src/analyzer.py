@@ -65,6 +65,8 @@ class TriageDashboard(App):
         self._workers_count = workers_count
         self._log_queue = log_queue
         self._logs = {}
+        # Function returning the current status text, read by the UI thread
+        self.progress_text = None
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -90,6 +92,11 @@ class TriageDashboard(App):
                         self._logs[slot_id].write(message)
             except Exception:
                 break
+        # The title is updated here, on the Textual thread, every 50 ms: Textual is not thread-safe, so the triage thread must not change it directly
+        if self.progress_text is not None:
+            text = self.progress_text()
+            if text != self.title:
+                self.title = text
 
 
 def _execute_triage_worker(
@@ -344,6 +351,9 @@ class Analyzer:
         self._pool = None
         self._manager = None
         self._dashboard_app = None
+        # Triage requests actually finished (counted when they finish, not in submission order)
+        self._done_count = 0
+        self._done_lock = threading.Lock()
 
         # If False (default) the LLM's "potentially/structurally undetectable" classifications are applied only after review (review_status = "confirmed" in the triage file); until then they stay a proposal.
         # They remove weight from the denominator of the detectable coverage (Rule 3.4c) and Rules 3.4d/3.4e require a stated reason for each defect: an automatic, unverified classification must not change it.
@@ -395,6 +405,11 @@ class Analyzer:
             return float(match.group(1))
         return None
 
+    # Called by the pool (result-handler thread) as soon as a triage request ends, in any order. Only a counter: no UI call from this thread
+    def _mark_done(self, *_):
+        with self._done_lock:
+            self._done_count += 1
+
     def _cleanup(self):
         if self._pool is not None:
             self._pool.terminate()
@@ -410,7 +425,10 @@ class Analyzer:
     def _execute_triage_tasks(self, undetected_defects: list, workers_num: int, llama_server_url: str, log_queue: mp.Queue):
         try:
             total_items = len(undetected_defects)
-            completed_count = 0
+            self._done_count = 0
+            if self._dashboard_app:
+                # The UI reads the counter on its own thread
+                self._dashboard_app.progress_text = lambda: f"LLM Triage Status: {min(self._done_count, total_items)}/{total_items} processed"
 
             async_results = [
                 (
@@ -434,20 +452,19 @@ class Analyzer:
                             measurements,
                             self._describe_defect(self._defect_universe_dict[target])
                         ),
+                        callback=self._mark_done,
+                        error_callback=self._mark_done,
                     ),
                 )
                 for idx, (target, golden_log, defect_log, status, fixed_category, measurements) in enumerate(undetected_defects)
             ]
 
+            # The loop only waits for every request and shows its errors: the progress is counted by the callbacks, so a slow request no longer holds the counter while the other workers go on
             for target, async_res in async_results:
                 try:
                     async_res.get()
                 except Exception as e:
                     log_queue.put((0, f"[Analyzer] An error occurred while analyzing {target}: {e}"))
-                finally:
-                    completed_count += 1
-                    if self._dashboard_app:
-                        self._dashboard_app.title = f"LLM Triage Status: {completed_count}/{total_items} processed"
 
         except Exception as e:
             # An exception in this thread shows in worker #0
@@ -793,7 +810,7 @@ class Analyzer:
                 auto_rejected += 1
                 record.set_llm_provenance(False, "rejected_by_tool")
                 record.set_undetectability_reason(TechnicalReason.WITHIN_TOLERANCE.value)
-                record.set_technical_reason("Simulation completed and every measured value is inside the pass limits. LLM diagnosis discarded by the tool: it reported a simulation failure (category '{category}') that did not occur")
+                record.set_technical_reason(f"Simulation completed and every measured value is inside the pass limits. LLM diagnosis discarded by the tool: it reported a simulation failure (category '{category}') that did not occur")
                 record.set_suggested_remediation(None)
                 continue
 

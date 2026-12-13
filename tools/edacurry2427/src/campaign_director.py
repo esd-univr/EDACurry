@@ -13,6 +13,7 @@ import sys
 import signal
 import atexit
 import threading
+import time
 import multiprocessing as mp
 from pathlib import Path
 from typing import List
@@ -145,6 +146,8 @@ class SimulationDashboard(App):
         self._cpu_count = cpu_count
         self._log_queue = log_queue
         self._logs = {}
+        # function returning the current status text; read by the UI thread
+        self.progress_text = None
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -171,6 +174,11 @@ class SimulationDashboard(App):
                         self._logs[slot_id].write(message)
             except Exception:
                 break
+
+        if self.progress_text is not None:
+            text = self.progress_text()
+            if text != self.title:
+                self.title = text
 
 
 class SystemScanner:
@@ -227,6 +235,27 @@ class CampaignDirector:
         self._pool = None
         self._manager = None
         self._dashboard_app = None
+        self._done_count = 0
+        self._done_lock = threading.Lock()
+
+
+    def _mark_done(self, *_):
+        with self._done_lock:
+            self._done_count += 1
+
+    # Waits for the end of one simulation. Returns True if the worker returned (result or exception), False if the watchdog stopped it (it writes the log, then terminates the worker).
+    # Raises mp.TimeoutError only if neither happens within a safety limit well above the simulation timeout (worker died for another reason)
+    @staticmethod
+    def _wait_result(result, tmp_log: Path, timeout: float, grace: float = 2.0) -> bool:
+        deadline = time.monotonic() + 3 * float(timeout) + 60
+        while not result.ready():
+            if tmp_log.exists():
+                result.wait(grace)                 # the watchdog writes the log just before terminating the worker
+                return result.ready()
+            if time.monotonic() > deadline:
+                raise mp.TimeoutError()
+            result.wait(0.5)
+        return True
 
     def _clean_tmp_files(self, remove_logs_dir):
         # Cleaning tmp files generated during the analysis
@@ -270,7 +299,15 @@ class CampaignDirector:
         # Worker thread routine to handle simulation pool execution while Textual handles UI
         try:
             total_defects = len(self._defect_universe)
-            completed_count = 0
+            # A log left by an interrupted run would be read as the timeout of a new simulation of the same defect
+            for defect in self._defect_universe:
+                stale = Path(self._tmp_log_dir) / f"{defect.get_info()['defect_record']['id']}_log.txt"
+                if stale.exists():
+                    stale.unlink()
+            self._done_count = 0
+            if self._dashboard_app:
+                # [C5] the UI reads the counter on its own thread
+                self._dashboard_app.progress_text = lambda: f"Campaign Status: {min(self._done_count, total_defects)}/{total_defects} processed"
 
             # Distribute tasks associating each defect deterministically to a slot (0 to cpu_count - 1)
             async_results = [
@@ -291,6 +328,8 @@ class CampaignDirector:
                             timeout,
                             dialect
                         ),
+                        callback=self._mark_done,
+                        error_callback=self._mark_done,
                     ),
                 )
                 for idx, defect in enumerate(self._defect_universe)
@@ -298,51 +337,46 @@ class CampaignDirector:
 
             for defect, result in async_results:
                 defect_id = defect.get_info()["defect_record"]["id"]
+                tmp_log = Path(self._tmp_log_dir) / f"{defect_id}_log.txt"
                 try:
-                    # Wait for single simulation completion
-                    sim_output = result.get(timeout)
-                    res = {
-                        "target" : defect_id,
-                        "timeout_limit_exceeded" : False,
-                        # the worker returns the string "[SIMULATION ERROR] ..." when the simulation fails.
-                        # It is consequently flagged: the Analyzer classifies it as "unknown" (Rule 3.3f, Note 1)
-                        "simulation_error" : isinstance(sim_output, str) and sim_output.startswith("[SIMULATION ERROR]"),
-                        "simulation_result" : sim_output
-                    }
-                    report_holder.append(res)
-                except Exception as worker_error:
-                    # Only mp.TimeoutError is a timeout. Any other exception comes from the worker before the simulation (injection, netlist/entry point writing):
-                    # no simulation was attempted, so the defect must stay  "unsimulated" and not "unknown" (Rule 3.3f, Note 1: "unknown" = an attempt was made to simulate it)
-                    if not isinstance(worker_error, mp.TimeoutError):
-                        report_holder.append({
+                    if self._wait_result(result, tmp_log, timeout):
+                        sim_output = result.get()
+                        res = {
                             "target" : defect_id,
                             "timeout_limit_exceeded" : False,
-                            "simulation_attempted" : False,
-                            "error" : str(worker_error),
-                            "simulation_result" : ""
-                        })
-                        continue
-                    tmp_log = Path(self._tmp_log_dir) / f"{defect_id}_log.txt"
-                    if tmp_log.exists():
+                            # the worker returns the string "[SIMULATION ERROR] ..." when the simulation fails.
+                            # It is consequently flagged: the Analyzer classifies it as "unknown" (Rule 3.3f, Note 1)
+                            "simulation_error" : isinstance(sim_output, str) and sim_output.startswith("[SIMULATION ERROR]"),
+                            "simulation_result" : sim_output
+                        }
+                        report_holder.append(res)
+                    else:
+                        # Simulation stopped by the watchdog: timeout = computer system problem (Rec. 3.3m)
+                        self._mark_done()
                         try:
                             with open(tmp_log, "r", encoding="utf-8", errors="ignore") as f:
-                                sim_content = f.read()
-                                res = {
+                                report_holder.append({
                                     "target" : defect_id,
                                     "timeout_limit_exceeded" : True,
-                                    "simulation_result" : sim_content
-                                }
-                                report_holder.append(res)
+                                    "simulation_result" : f.read()
+                                })
                         except BaseException as e:
                             error_holder.append(Exception(f"[CampaignDirector::run_campaign] An error occurred @{defect_id}: {e}"))
                             break
-                    else:
-                        error_holder.append(Exception(f"[CampaignDirector::run_campaign] FATAL ERROR: tmp log for defect {defect_id} not found. Campaign aborted"))
-                        break
-                finally:
-                    completed_count += 1
-                    if self._dashboard_app:
-                        self._dashboard_app.title = f"Campaign Status: {completed_count}/{total_defects} processed"
+                except mp.TimeoutError:
+                    # Neither a result nor a watchdog log within the safety limit: the worker died in another way (e.g. crash of the ngspice library). The campaign is stopped.
+                    error_holder.append(Exception(f"[CampaignDirector::run_campaign] FATAL ERROR: no result and no timeout log for defect {defect_id}: the worker terminated unexpectedly. Campaign aborted"))
+                    break
+                except Exception as worker_error:
+                    # Any other exception comes from the worker before the simulation (injection, netlist/entry point writing):
+                    # no simulation was attempted, so the defect must stay "unsimulated" and not "unknown" (Rule 3.3f, Note 1: "unknown" = an attempt was made to simulate it)
+                    report_holder.append({
+                        "target" : defect_id,
+                        "timeout_limit_exceeded" : False,
+                        "simulation_attempted" : False,
+                        "error" : str(worker_error),
+                        "simulation_result" : ""
+                    })
 
         finally:
             # Terminate Textual UI on completion
