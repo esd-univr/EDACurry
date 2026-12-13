@@ -19,6 +19,7 @@ import argparse
 from src import Optimizer, DefectEngine, DependencyManager, CampaignDirector, Analyzer, CoverageReportBuilder
 
 
+# Cleaning temporary dirs
 def clean():
     print("[EDACURRY2427] Cleaning up temporary directories...")
     try:
@@ -54,6 +55,7 @@ def campaign_signature(universe_details, files, timeout, dialect):
     return digest.hexdigest()
 
 
+# IDs that already have a result file in simulation_results
 def simulated_ids(results_dir):
     return {f[:-5] for f in os.listdir(results_dir) if f.endswith(".json") and f != "golden_report.json"}
 
@@ -195,7 +197,7 @@ if __name__ == '__main__':
     circuit_filename = str(content_dir/raw_circuit_filename)
     entry_point_filename = str(content_dir/entry_point_filename)
 
-    # Rule 3.7a: the Summary must identify the test. If the manifest does not declare it, the files actually used are reported.
+    # Rule 3.7a: the Summary must identify the test. If the manifest does not declare it, the files actually used are reported
     manifest_data.setdefault("testbench", f"{Path(entry_point_filename).name} + {raw_circuit_filename}")
 
     # Load circuit as AST
@@ -213,7 +215,8 @@ if __name__ == '__main__':
     print("[EDACURRY2427] Running optimizer...")
     optimizer = Optimizer(circuit, circuit_filename, manifest_data)
     optimizer.optimize_merge()
-    # If the merge combined parallel elements, the universe is built on the merged circuit (M = N): the defects must be injected into that netlist (Perm. 3.1x, Rule 3.1l)
+    # If the merge combined parallel elements, the universe is built on the merged circuit (M = N): the
+    #      defects must be injected into that netlist (Perm. 3.1x, Rule 3.1l)
     injection_netlist = optimizer.get_optimized_filename() or circuit_filename
     if injection_netlist != circuit_filename:
         print(f"[EDACURRY2427] Defects will be injected into the optimized netlist {injection_netlist}")
@@ -236,11 +239,11 @@ if __name__ == '__main__':
     defect_universe_details = defect_engine.get_universe_details()
     print("[EDACURRY2427] Done\n\n")
 
-    # Saving defect universe details to output directory
+    # Saving defect universe details to output directory after collapsing
     defect_universe_output = output_dir/"defect_universe_details.json"
     print(f"[EDACURRY2427] Writing {defect_universe_output}...")
     write_json(defect_universe_output, defect_universe_details)
-    # Rule 3.1f: description of EACH circuit element (nodes per terminal with their type, element type, No_2427_defect), including the excluded ones and the ones without defects
+    # Rule 3.1f: description of each circuit element (nodes per terminal with their type, element type, No_2427_defect), including the excluded ones and the ones without defects
     defect_elements_output = output_dir/"defect_universe_elements.json"
     print(f"[EDACURRY2427] Writing {defect_elements_output}...")
     write_json(defect_elements_output, defect_engine.get_element_details())
@@ -257,7 +260,7 @@ if __name__ == '__main__':
     os.makedirs(ngspice_netlists_dir, exist_ok=True)
     print("[EDACURRY2427] Done\n")
 
-
+    # Results saved by previous runs are reused ONLY if they refer to the same universe, netlist and testbench. The triage files are removed together with the results.
     model_files = [content_dir / m for m in (manifest_data.get("process_model", {}) or {}).get("model_files", [])]
     signature = campaign_signature(defect_universe_details, [injection_netlist, entry_point_filename, *model_files], timeout, dialect)
     signature_file = simulation_results / "campaign.signature"
@@ -283,7 +286,7 @@ if __name__ == '__main__':
     else:
         print("[EDACURRY2427] Golden report already generated\n")
 
-    # Only the defects without a result are simulated: an interrupted campaign resumes where it stopped
+    # Only the defects without a result are simulated: an interrupted campaign resumes where it stopped.
     print("[EDACURRY2427] Retrieving defect simulation reports...")
     universe_ids = {d.get_info()["defect_record"]["id"] for d in defect_universe}
     missing_defects = [d for d in defect_universe if d.get_info()["defect_record"]["id"] not in simulated_ids(simulation_results)]
@@ -292,6 +295,7 @@ if __name__ == '__main__':
         campaign_director = CampaignDirector(missing_defects, ngspice_path, injection_netlist, ngspice_netlists_dir, raw_circuit_filename, entry_point_filename, tmp_log_dir)
         campaign_report = campaign_director.run_campaign(timeout, dialect)
         for cr in campaign_report:
+            # the dict is saved whole: the keys simulation_error / simulation_attempted / error are needed by the Analyzer to tell undetected, unknown and unsimulated apart
             write_json(simulation_results / f"{cr['target']}.json", cr)
         print("[EDACURRY2427] Reports acquired. Simulation results have been saved in JSON format\n")
     else:
@@ -303,8 +307,7 @@ if __name__ == '__main__':
     if not still_missing:
         print(f"[EDACURRY2427] {len(universe_ids)}/{len(universe_ids)} defect reports found. OK to proceed\n")
     else:
-        print(f"[EDACURRY2427] ERROR: no result for {len(still_missing)} defects ({', '.join(still_missing[:20])}"
-              f"{', ...' if len(still_missing) > 20 else ''}). Run the tool again to resume the campaign. Operation aborted\n")
+        print(f"[EDACURRY2427] ERROR: no result for {len(still_missing)} defects ({', '.join(still_missing[:20])}{', ...' if len(still_missing) > 20 else ''}). Run the tool again to resume the campaign. Operation aborted\n")
         sys.exit(1)
 
     # Running analyzer
@@ -325,7 +328,7 @@ if __name__ == '__main__':
 
 
     # Generating final defect coverage report
-    # universe details: weight-0 justifications in the Summary (Rule 3.1m)
+    # Universe details: weight-0 justifications in the Summary (Rule 3.1m)
     coverage_report_builder = CoverageReportBuilder(manifest_data, defect_universe, universe_details=defect_universe_details)
     coverage_report_file = output_dir/"coverage_report.txt"
     print(f"[EDACURRY2427] Writing final coverage report into {coverage_report_file}...")
@@ -335,6 +338,20 @@ if __name__ == '__main__':
             print("[EDACURRY2427] Done\n")
     except Exception as e:
         print(f"[EDACURRY2427] An error occurred while writing the final coverage report: {e}\n")
+
+    # End-of-campaign notice: the LLM proposals awaiting review are pointed out right away, together with the file to fill in, before the next run (Rules 3.4c-3.4e: classifications that are not confirmed do not change the detectable coverage).
+    pending_reviews, review_file = analyzer.get_review_summary()
+    if pending_reviews:
+        border = "!" * 65
+        print(f"\n{border}")
+        print(f"[EDACURRY2427] {pending_reviews} 'potentially/structurally undetectable' classifications proposed by the LLM")
+        print("               await human review. Until they are reviewed, these defects are counted as")
+        print("               undetected and are not excluded from the detectable coverage.")
+        print(f"[EDACURRY2427] Review file: {review_file}")
+        print("               Set review_status to 'confirmed' or 'rejected' (optional reviewer_note), then run")
+        print("               the tool again: simulations and triage are reused and the report is regenerated.")
+        print("               Answer N to the next question, otherwise the simulations must be run again.")
+        print(f"{border}\n")
 
     choice = input("[EDACURRY2427] Do you like to remove all temporary files? [Y/N] ")
     stop = 0

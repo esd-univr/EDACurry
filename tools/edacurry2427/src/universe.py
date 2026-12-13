@@ -23,7 +23,8 @@ UM = 1e-6                                   # 1 µm in metres: the netlist W/L a
 SHORT_WEIGHT_ANY_TO_BULK = 1.0              # Annex E.2: "any-to-bulk short  1" (not multiplied by M, see D41 = 350 + 1)
 DS_SHORT_DS_FACTOR = 0.35                   # Annex E.2: "Drain-source short  (total Width) / Length x 0.35"
 DS_SHORT_MAX_L = 2e-6                       # Rule 3.1m, Example 2 (p. 32)
-DS_LONG_GATE_ZWJ = ("Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely")
+DS_LONG_GATE_ZWJ = ("Source-drain shorts are assigned a weight of 0 in this design for transistors with gates "
+                    "longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely")
 CAP_DESIGN_INTENT_MIN = 20e-15              # Annex E.2: threshold C >= 20 fF / C < 20 fF
 CAP_SHORT_REF_DESIGN = 100e-15              # Annex E.2: "capacitance / 100 fF (design-intent capacitors)"
 CAP_SHORT_REF_PARASITIC = 50e-15            # Annex E.2: "capacitance / 50 fF (parasitics between interconnects)"
@@ -34,6 +35,24 @@ FET3_SHORT_PAIRS = (("D", "G"), ("D", "S"), ("G", "S"))
 
 # If True, any defect with weight 0 and no justification stops the generation (Rule 3.1m)
 STRICT_RULE_3_1M = True
+
+# Direction of the element "characteristic performance" for each principal parameter (+1: the performance increases when the parameter increases in magnitude, -1: it decreases).
+# Rec. 3.1n: one parametric defect with "excessively high" performance and one with "excessively low".
+# The standard does not prescribe how to choose the principal parameters (Rec. 3.2r, NOTE 2,): this table is the tool's choice and is declared in the Defect Coverage Summary.
+#   - resistor: performance = resistance (Rec. 3.1n NOTE 1: longer L or narrower W -> higher R)
+#   - capacitor: performance = capacitance (Rec. 3.1n NOTE 2: smaller area -> lower C; thicker dielectric -> lower C)
+#   - MOS: performance = drive current (Annex E.3, p. 87: "MOS MIN: Vth0 +27% and W/L -55%")
+#   - BJT/JFET/MESFET: performance = current gain/drive; parasitic resistances and capacitances work against it
+PERFORMANCE_SIGN = {
+    "resistor": {"r": 1, "value": 1, "rhs": 1, "l": 1, "w": -1},
+    "capacitor": {"c": 1, "cap": 1, "area": 1, "tox": -1, "thick": -1},
+    "inductor": {"l": 1},
+    "diode": {"is": 1},
+    "mosfet": {"w": 1, "l": -1, "vth0": -1, "tox": -1, "thick": -1},
+    "bjt": {"is": 1, "bf": 1, "vaf": 1, "rb": -1, "rc": -1, "re": -1, "cje": -1, "cjc": -1},
+    "mesfet": {"beta": 1, "is": 1, "alpha": 1, "vt0": 1, "lambda": -1, "rd": -1, "rs": -1},
+    "jfet": {"beta": 1, "is": 1, "vto": 1, "vt0": 1, "lambda": -1, "rd": -1, "rs": -1, "cgs": -1, "cgd": -1},
+}
 
 # Terminal names by category, in the order of the SPICE nodes (Rules 3.1f2 and 3.1g4)
 TERMINAL_NAMES = {
@@ -292,7 +311,7 @@ class DefectEngine:
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
-                                # Parametric defects only on the principal parameters (Rec. 3.2r, Note 3)
+                                # Parametric defects only on the principal parameters (Rec. 3.2r, Note 3) and non-principal parameters (e.g. area) are skipped
                                 if str(parameter[0]).lower() == "m" or parameter not in suitable_params:
                                     continue
                                 # Check if parameter is marked as excluded
@@ -486,8 +505,7 @@ class DefectEngine:
                                 defect_metadata.append(short_defect)
 
                             # Open
-                            # Each open carries "terminal_index": the injection must disconnect ONLY that terminal (Rule 3.1a, p. 27: an open in each terminal),
-                            # even when two terminals share the same node.
+                            # Each open carries "terminal_index": the injection must disconnect only that terminal (Rule 3.1a: an open in each terminal), even when two terminals share the same node.
                             # Inject an open on every terminal with uniform weight. Bulk needs a reduced weight of 0.2 because it is the least likely defect.
                             # Gate open must be modeled as two separate defects (OpenModel and OpenGateModel), each with a weight of 0.5
 
@@ -1698,6 +1716,9 @@ class DefectEngine:
                     else:
                         print(f"[DefectEngine::process_defect] Category {category.value} is still under development. Component {components[index].name} has been excluded from defect injection")
 
+                    # Combined parametric defects: one "MIN" (low performance) and one "MAX" (high performance)
+                    self._combine_parametrics(defect_metadata, first_defect_idx)
+
                     # Manifest exclusion: weight 0 + justification on all defects of the component (Rule 3.1m)
                     if excluded_reason is not None:
                         for d in defect_metadata[first_defect_idx:]:
@@ -1708,7 +1729,7 @@ class DefectEngine:
                     index += 1
                 defect_universe_raw[content.name] = defect_metadata
 
-        # Rule 3.1g4 (p. 30): for an open, use the name of the terminal and not only its index
+        # Rule 3.1g4: for an open, the name of the terminal and not only its index
         for defs in defect_universe_raw.values():
             for d in defs:
                 if "terminal_index" in d:
@@ -1737,6 +1758,59 @@ class DefectEngine:
     @staticmethod
     def _exclusion_text(base: str, reason) -> str:
         return f"{base}: {reason}" if reason else base
+
+
+    # Rec. 3.1n and Rec. 3.2r: a parametric defect "should be represented by two defect models causing, by combinations of its principal parameters, a circuit element performance to deviate from the typical value in opposite directions" with DF_PDK = 2
+    def _combine_parametrics(self, defect_metadata: list, start: int):
+        block = defect_metadata[start:]
+        per_param = [d for d in block if d.get("defect_type") == DefectType.PARAMETRIC]
+        if not per_param:
+            return
+        others = [d for d in block if d.get("defect_type") != DefectType.PARAMETRIC]
+        signs = PERFORMANCE_SIGN.get(per_param[0]["component_category"], {})
+        param_names = list(dict.fromkeys(str(d["parameter_name"]) for d in per_param))
+
+        combined = []
+        for perf_name, perf_label in (("MIN", "excessively low"), ("MAX", "excessively high")):
+            included, excluded, base = [], [], None
+            for pname in param_names:
+                sign = signs.get(pname.lower(), 1)
+                wanted = perf_name if sign > 0 else ("MAX" if perf_name == "MIN" else "MIN")
+                entry = next((d for d in per_param if str(d["parameter_name"]) == pname and d["name"] == wanted), None)
+                if entry is None:
+                    continue
+                base = base or entry
+                if entry["weight"] > 0:
+                    included.append({
+                        "parameter_name": entry["parameter_name"],
+                        "typical_value": entry["typical_value"],
+                        "magnitude_direction": wanted,              # MIN = magnitude decrease, MAX = increase
+                        "deviation_corner": entry["deviation_corner"],
+                        "pdk_corner_value": entry["pdk_corner_value"],
+                    })
+                else:
+                    excluded.append({"parameter_name": entry["parameter_name"], "justification": entry.get("z_w_j")})
+            if base is None:
+                continue
+            combined.append({
+                "No_2427_defect": base["No_2427_defect"],
+                "component_category": base["component_category"],
+                "defect_type": DefectType.PARAMETRIC,
+                "open_gate": False,
+                "defect_id": base["defect_id"],
+                "defect_instance": base["defect_instance"],
+                "name": perf_name,
+                "performance": f"{perf_label} characteristic performance",
+                "multiplier": base["multiplier"],
+                "weight": 1.0 if included else 0,          # Rec. 3.5g: same weight for all parametric defects
+                "collapsed": None,
+                "merged": base["merged"],
+                "z_w_j": None if included else ("; ".join(str(e["justification"]) for e in excluded if e["justification"])
+                                                or "No principal parameter available for this element"),
+                "parameters": included,
+                "excluded_parameters": excluded,
+            })
+        defect_metadata[start:] = others + combined
 
 
     # Short sites of a multi-terminal element.
@@ -1790,7 +1864,8 @@ class DefectEngine:
                     defect_data["merged"],
                     defect_data["z_w_j"],
                     defect_data["n1"],
-                    defect_data["n2"]
+                    defect_data["n2"],
+                    terminals=defect_data.get("terminals"),
                 )
 
             elif defect_data["defect_type"] == DefectType.OPEN:
@@ -1810,6 +1885,7 @@ class DefectEngine:
                         defect_data["s_node"],
                         defect_data["g_new_node"],
                         terminal_index=defect_data.get("terminal_index", 1),
+                        terminal=defect_data.get("terminal", "G"),
                     )
 
                 else:
@@ -1826,6 +1902,7 @@ class DefectEngine:
                         defect_data["n1"],
                         defect_data["n2"],
                         terminal_index=defect_data.get("terminal_index"),
+                        terminal=defect_data.get("terminal"),
                     )
 
             elif defect_data["defect_type"] == DefectType.PARAMETRIC:
@@ -1839,9 +1916,8 @@ class DefectEngine:
                     defect_data["collapsed"],
                     defect_data["merged"],
                     defect_data["z_w_j"],
-                    defect_data["parameter_name"],
-                    defect_data["typical_value"],
-                    defect_data["pdk_corner_value"]
+                    defect_data["parameters"],              # combination of principal parameters
+                    performance=defect_data.get("performance")
                 )
 
 

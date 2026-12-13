@@ -7,6 +7,7 @@ import textwrap
 from typing import List
 from collections import defaultdict
 from .models import DefectModel, DefectType, ShortModel, OpenModel, OpenGateModel, ParametricModel
+from .universe import PERFORMANCE_SIGN
 
 
 # Resistance in engineering units (e.g. 1e9 -> "1 GOhm")
@@ -24,6 +25,8 @@ class CoverageReportBuilder:
     # Standard 65-char width for optimal A4 PDF printing
     PAGE_WIDTH = 65
 
+    # universe_details: the universe details (DefectEngine.get_universe_details()), needed to list in the Summary the weight-0 defects with their justification (Rule 3.1m): they are not in `universe`, which only contains the simulated defects (weight > 0).
+    # test_description: description of the test (Rec. 3.7d); if absent, the manifest key "test_description" is used
     def __init__(self, manifest, universe, universe_details : dict = None, test_description : str = None):
         if not manifest:
             raise ValueError("[CoverageReportBuilder] Initialization error: no manifest file has been provided")
@@ -32,7 +35,6 @@ class CoverageReportBuilder:
             raise ValueError("[CoverageReportBuilder] Initialization error: no defect universe has been provided")
         self._defect_universe = universe
         self._universe_details = universe_details
-        # Description of the test (Rec. 3.7d): if absent, the manifest key "test_description" is used
         self._test_description = test_description or manifest.get("test_description")
 
 
@@ -70,6 +72,22 @@ class CoverageReportBuilder:
             subsequent_indent=subsequent_indent
         ) + "\n"
 
+
+    # Instances with hard defects but without any parametric defect with weight > 0
+    def _elements_without_parametrics(self) -> list:
+        if self._universe_details is None:
+            return []
+        with_defects, with_param = [], set()
+        for defects in self._universe_details.values():
+            for d in defects:
+                if d.get("No_2427_defect", False) or "defect_type" not in d:
+                    continue
+                inst = d["defect_instance"]
+                if inst not in with_defects:
+                    with_defects.append(inst)
+                if str(d["defect_type"]) == "parametric" and d.get("weight", 0) > 0:
+                    with_param.add(inst)
+        return [i.split(".")[-1] for i in with_defects if i not in with_param]
 
     # Weight-0 defects grouped by justification (from the universe details)
     def _format_zero_weight_section(self) -> str:
@@ -131,8 +149,9 @@ class CoverageReportBuilder:
             elif status == "unknown":
                 unknown_weight += weight
             elif status == "unsimulated":
-                # Rule 3.3d: each SIMULATED defect is detected, undetected or unknown.
-                # A defect that was never simulated does not count as detected (detected_i = 0 in Equation 2) but is reported separately: Permission 3.3n only covers potentially/structurally undetectable defects.
+                # Rule 3.3d: each simulated defect is detected, undetected or unknown.
+                # A defect that was never simulated does not count as detected but is reported separately:
+                # Permission 3.3n only covers potentially/structurally undetectable defects.
                 unsimulated_weight += weight
             else:
                 undetected_weight += weight
@@ -170,7 +189,7 @@ class CoverageReportBuilder:
         coverage_report += self._format_section_header("1. GENERAL INFORMATION")
         dut_name = self._manifest.get("dut", "Unknown")
         coverage_report += self._format_kv("Circuit Netlist", dut_name)
-        # Rule 3.7a: which test was used. It comes from the manifest
+        # Rule 3.7a: the test used comes from the manifest
         coverage_report += self._format_kv("Testbench", self._manifest.get("testbench", "Not specified in the manifest"))
 
         # Test description details (Recommendation 3.7d)
@@ -179,11 +198,18 @@ class CoverageReportBuilder:
         tolerance = self._manifest.get("tolerance_limit", "N/A")
         coverage_report += self._format_kv("Tested Variables", cmp_vars_str)
         coverage_report += self._format_kv("Tolerance Limit", f"±{tolerance}%")
-        # Absolute limits per variable, if declared (Rule 3.7a: the test must be identifiable)
+        # absolute limits per variable, if declared (Rule 3.7a: the test must be identifiable)
         for var, lim in (self._manifest.get("test_limits") or {}).items():
             coverage_report += self._format_kv(f"Limits {var}", f"[{lim.get('lower')}, {lim.get('upper')}] (absolute)")
         # Rec. 3.7d: description of the tests
         coverage_report += self._format_kv("Test Description", self._test_description or "Not provided (Rec. 3.7d not exercised)")
+        # Rec. 3.3l: simulator accuracy approximately equal to the one of design verification.
+        # The tool cannot verify it: it is declared in the manifest ("simulator_accuracy"); otherwise 3.3l is not exercised.
+        accuracy = self._manifest.get("simulator_accuracy") or {}
+        if accuracy.get("verified"):
+            coverage_report += self._format_kv("Simulator Accuracy", accuracy.get("description") or "Same accuracy settings as design verification")
+        else:
+            coverage_report += self._format_kv("Simulator Accuracy", "Not verified against design verification settings (Rec. 3.3l not exercised)")
 
         process_model_info = self._manifest.get("process_model", {})
         if not process_model_info:
@@ -268,7 +294,7 @@ class CoverageReportBuilder:
         # =====================================================================
         coverage_report += self._format_section_header("4. DEFECT MODELS AND PARAMETERS")
         # Values are read from the model classes.
-        # Rule 3.2i: resistance and series inductance of the short;
+        # Rule 3.2i (p. 43): resistance and series inductance of the short;
         # Rule 3.2j: parameters of the open and topology of the gate open
         coverage_report += self._format_kv("Short Model", f"short_model: R = {_ohm(ShortModel._r_short)}, series L = 0 H")
         coverage_report += self._format_kv("Open Model", f"open_model: R = {_ohm(OpenModel._r_open)}, parallel C = 0 F")
@@ -276,16 +302,26 @@ class CoverageReportBuilder:
             f"open_gate_model: gate disconnected and tied through {_ohm(OpenGateModel._r3)} to the midpoint of "
             f"{_ohm(OpenGateModel._r1)} (to drain) and {_ohm(OpenGateModel._r2)} (to source), "
             f"i.e. Vg = (Vd+Vs)/2, K = 0.5; injected in addition to open_model on the gate")
-        coverage_report += self._format_kv("Parametric Model", f"DF_PDK = {ParametricModel._df_pdk:g}")
+        # Rec. 3.1n and 3.2r: two combined defects per element. The choice of the principal parameters and of their direction is the tool's (Rec. 3.2r NOTE 2): it is declared here.
+        coverage_report += self._format_kv("Parametric Model",
+            f"DF_PDK = {ParametricModel._df_pdk:g}; two defects per element combining its principal parameters: "
+            f"MIN = excessively low, MAX = excessively high characteristic performance")
         # Rule 3.2k: also the parameters affected by the parametric defects
         affected = defaultdict(set)
         for defect in self._defect_universe:
             if isinstance(defect, ParametricModel):
                 info = defect.get_info()
-                affected[info["defect_record"]["component_category"]].add(str(info["parameter_name"]).upper())
+                for p in info.get("parameters", []):
+                    affected[info["defect_record"]["component_category"]].add(str(p["parameter_name"]).lower())
         if affected:
-            affected_str = "; ".join(f"{cat}: {', '.join(sorted(p))}" for cat, p in sorted(affected.items()))
-            coverage_report += self._format_kv("Affected Parameters", affected_str)
+            for cat, params in sorted(affected.items()):
+                signs = PERFORMANCE_SIGN.get(cat, {})
+                desc = ", ".join(f"{p.upper()} {'up' if signs.get(p, 1) > 0 else 'down'}" for p in sorted(params))
+                coverage_report += self._format_kv(f"Params {cat}", f"{desc} for higher performance", indent=6, key_width=21)
+        # Rec. 3.1n: elements of the universe without parametric defects (e.g. no principal parameter on the instance)
+        missing = self._elements_without_parametrics()
+        if missing:
+            coverage_report += self._format_kv("No Parametric Defects", f"{', '.join(missing)}: no principal parameter declared on the instance (Rec. 3.1n not exercised for these elements)")
         coverage_report += "\n\n\n"
 
         # =====================================================================
@@ -387,11 +423,19 @@ class CoverageReportBuilder:
         coverage_report += table_sep + "\n"
 
         note_text = (
-            "NOTE: Justifications for zero-weight defects (Rule 3.1m) are listed in the next subsection. Reasons for potentially/structurally undetectable defects (Rules 3.4d & 3.4e) and for 'unknown' statuses (Rec. 3.3m) are documented per-defect in defect_coverage_details.json (referenced in Section 7 pursuant to Rule 3.3f)."
+            "NOTE: Justifications for zero-weight defects (Rule 3.1m) are listed in the next subsection. Reasons for "
+            "potentially/structurally undetectable defects (Rules 3.4d & 3.4e) and for 'unknown' statuses (Rec. 3.3m) "
+            "are documented per-defect in defect_coverage_details.json (referenced in Section 7 pursuant to Rule 3.3f)."
         )
         coverage_report += self._format_paragraph(note_text, initial_indent="   ", subsequent_indent="         ") + "\n"
 
-        # Rule 3.1m: "an adequate justification shall be provided in the Defect Coverage Summary".
+        # Rule 3.4c: the detectable coverage excludes only the confirmed classifications.
+        # The LLM proposals still awaiting review are declared, so the reader knows the figure can change after the review
+        pending = sum(1 for d in self._defect_universe if d.get_record().get_pending_llm_proposal())
+        if pending:
+            coverage_report += self._format_paragraph(f"NOTE: {pending} defect(s) carry a potentially/structurally undetectable classification proposed by an LLM and not yet reviewed; they are counted as undetected and are NOT excluded from the detectable coverage.", initial_indent="   ", subsequent_indent="         ") + "\n"
+
+        # Rule 3.1m: "an adequate justification shall be provided in the Defect Coverage Summary"
         coverage_report += self._format_zero_weight_section() + "\n\n\n"
 
         # =====================================================================
@@ -415,6 +459,17 @@ class CoverageReportBuilder:
         ]
         if not self._test_description:
             not_exercised_clauses.append("3.7d)")
+        if not (self._manifest.get("simulator_accuracy") or {}).get("verified"):
+            not_exercised_clauses.append("3.3l)")
+        if self._elements_without_parametrics():
+            not_exercised_clauses.append("3.1n)")      # not exercised for the elements listed in Section 4
+        # Perm. 3.2w (R, L, C) and 3.2x (MOS) count as exercised if at least one CONFIRMED classification "Short in one of N in series" exists on that kind of element (Rule 3.7c: list only what was not exercised)
+        for defect in self._defect_universe:
+            info = defect.get_record().get_info()
+            if info.get("undetectability_category") == "Short in one of N in series":
+                clause = "3.2x)" if info.get("component_category") == "mosfet" else "3.2w)"
+                if clause in not_exercised_clauses:
+                    not_exercised_clauses.remove(clause)
 
         if not collapse_enabled:
             not_exercised_clauses.append("3.1t)")
