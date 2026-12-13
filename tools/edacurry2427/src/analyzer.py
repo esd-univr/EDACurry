@@ -3,7 +3,7 @@
 
 from typing import List, Optional, Dict, Any
 from .models import DefectModel
-from .utility import DetectionStatus, TechnicalReason
+from .utility import DetectionStatus, TechnicalReason, PotentiallyUndetectabilityReason, StructuralUndetectabilityReason, REASONS_REQUIRING_EXPLANATION
 from .injector import Injector
 from .llm_manager import LlmManager
 from pathlib import Path
@@ -625,6 +625,18 @@ class Analyzer:
     def get_review_summary(self):
         return self._pending_review_count, self._review_file
 
+    # True if the reason of Rules 3.4d/3.4e requires a stated impact/reason/explanation
+    @staticmethod
+    def _requires_explanation(category, sub_category) -> bool:
+        try:
+            if category == TechnicalReason.POTENTIALLY_UNDETECTABLE.value:
+                return PotentiallyUndetectabilityReason.from_str(sub_category) in REASONS_REQUIRING_EXPLANATION
+            if category == TechnicalReason.STRUCTURALLY_UNDETECTABLE.value:
+                return StructuralUndetectabilityReason.from_str(sub_category) in REASONS_REQUIRING_EXPLANATION
+        except ValueError:
+            pass
+        return False
+
     def analyze(self):
         print("[Analyzer::analyze] Analyzing JSON files...")
 
@@ -769,6 +781,21 @@ class Analyzer:
             category = data.get("category")
             sub_category = data.get("undetectability_category")
             explanation = data.get("category_explanation") or ""
+            # The engineer can supply (or replace) the explanation in reviewer_note
+            reviewer_note = (data.get("reviewer_note") or "").strip()
+            effective_explanation = explanation.strip() or reviewer_note
+
+            # "undetected" = the simulation COMPLETED with every value inside the limits.
+            # A simulator/computer/test category means the LLM described a failure that did not happen ("the simulation produced no result").
+            # That text is not reviewed (only potentially/structurally proposals reach llm_review.csv) and would contradict, in the Coverage Details, the status determined by the tool (Rule 3.3f): it is replaced by the tool text.
+            # Deterministic check on a fact known to the tool, not a judgement on the diagnosis
+            if category in (TechnicalReason.SIMULATOR_ISSUE.value, TechnicalReason.COMPUTER_ISSUE.value, TechnicalReason.TEST_ISSUE.value):
+                auto_rejected += 1
+                record.set_llm_provenance(False, "rejected_by_tool")
+                record.set_undetectability_reason(TechnicalReason.WITHIN_TOLERANCE.value)
+                record.set_technical_reason("Simulation completed and every measured value is inside the pass limits. LLM diagnosis discarded by the tool: it reported a simulation failure (category '{category}') that did not occur")
+                record.set_suggested_remediation(None)
+                continue
 
             if category in (TechnicalReason.POTENTIALLY_UNDETECTABLE.value, TechnicalReason.STRUCTURALLY_UNDETECTABLE.value) and review != "rejected":
                 # Reason incompatible with the injected defect is discarded automatically, even if "confirmed"
@@ -779,11 +806,18 @@ class Analyzer:
                     record.set_undetectability_reason(TechnicalReason.WITHIN_TOLERANCE.value)
                     record.set_technical_reason(f"[LLM proposal rejected by the tool: {category} / {sub_category}: {problem}] {llm_reason}".strip())
                     continue
-                if review == "confirmed" or self._accept_unreviewed:
+                # Rules 3.4d/3.4e: for TEST_ACCESS, DISALLOWED_STIMULUS and OTHER the impact/reason/explanation "shall be stated".
+                # The decision stays with the engineer, but a confirmation without it is not applied (the record would not be compliant): the proposal goes back to the review file
+                missing_explanation = self._requires_explanation(category, sub_category) and not effective_explanation
+                if missing_explanation and (review == "confirmed" or self._accept_unreviewed):
+                    print(f"[Analyzer::analyze] Warning: {target}: '{sub_category}' requires a stated explanation (Rules 3.4d/3.4e): "
+                          f"classification not applied, write it in reviewer_note")
+                if (review == "confirmed" or self._accept_unreviewed) and not missing_explanation:
                     try:
                         if review != "confirmed":
                             record.set_llm_provenance(True, "accepted_without_review")      # manifest flag
                         record.set_undetectability_reason(category, sub_category)
+                        record.set_category_explanation(effective_explanation)
                         record.set_technical_reason(f"{explanation} {llm_reason}".strip())
                         continue
                     except ValueError as e:
@@ -801,7 +835,9 @@ class Analyzer:
                     "description": self._describe_defect(self._defect_universe_dict[target]),
                     "proposed_category": category,
                     "proposed_reason": sub_category,
-                    "category_explanation": explanation,
+                    # The reviewer sees right away that the explanation is required and missing
+                    "category_explanation": explanation if not missing_explanation else
+                        "MISSING - required by Rules 3.4d/3.4e: write it in reviewer_note to confirm",
                     "llm_technical_reason": llm_reason,
                     "review_status": "",
                     "reviewer_note": "",

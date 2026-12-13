@@ -1,7 +1,5 @@
 # @author: Christian Checchetti (chris22checchetti@gmail.com)
 # utility defines a set of enumerations and useful components
-#
-# Revision proposing the IEEE Std 2427-2025 compliance fixes: see the [U n] comments and CORREZIONI_UTILITY_IEEE2427.md
 
 from enum import Enum, StrEnum
 from typing import List, Optional
@@ -39,10 +37,7 @@ class TechnicalReason (Enum):
         except ValueError:
             raise ValueError("Unable to identify a valid undetectability reason")
 
-# [U9] Re-enabled (they were commented out). With detectable coverage stated in the Summary, the reason for each
-#      potentially / structurally undetectable defect "shall be one of the following" (Rules 3.4d and 3.4e, p. 56).
-#      from_str no longer falls back to OTHER for any text: an unrecognized text is an error, otherwise free
-#      descriptions (e.g. "the device is cut off") would silently end up in "Other" without control.
+# With detectable coverage stated in the Summary, the reason for each potentially / structurally undetectable defect "shall be one of the following" (Rules 3.4d and 3.4e).
 class PotentiallyUndetectabilityReason (StrEnum):
     # IEEE Std 2427-2025 Rule 3.4d
     OPEN_IN_PARALLEL = "Open in one of N in parallel"
@@ -90,8 +85,7 @@ REASONS_REQUIRING_EXPLANATION = {
     StructuralUndetectabilityReason.OTHER,              # "(explanation shall be stated)"
 }
 
-# [U9] If True, DefectRecord.get_info() raises an exception on any non-compliance; if False it only reports it
-#      in the "compliance_issues" field (useful until the triage module is updated).
+# If True, DefectRecord.get_info() raises an exception on any non-compliance; if False it only reports it in the "compliance_issues" field.
 STRICT_DEFECT_RECORD_CHECKS = False
 
 
@@ -120,15 +114,16 @@ class DefectRecord:
                                                                     # merged before injection
     _undetectability_reason: Optional[TechnicalReason]              # to be specified in case of undetectability
                                                                     # Default is None (pre-simulation)
-    _undetectability_category: Optional[StrEnum]                    # [U9] reason from the list of Rule 3.4d / 3.4e
+    _undetectability_category: Optional[StrEnum]                    # reason from the list of Rule 3.4d / 3.4e
     _technical_reason: Optional[str]                                # if undetectable must be specified
     _0_weight_justification: Optional[str]                          # the reason behind a 0 weighted element must be
                                                                     # provided (Rule 3.1m)
     _detection_status: DetectionStatus                              # defect detection status. Default is unsimulated (Rule 3.3f)
     _suggested_remediation: Optional[str]                           # suggestions to detect undetectable defects
-    _llm_text: bool                                                 # [U13] technical_reason/remediation contain LLM-generated text
-    _llm_review_status: Optional[str]                               # [U13] unreviewed / confirmed / rejected / rejected_by_tool
-    _pending_llm_proposal: Optional[str]                            # [U13] potentially/structurally proposal awaiting review
+    _llm_text: bool                                                 # technical_reason/remediation contain LLM-generated text
+    _llm_review_status: Optional[str]                               # unreviewed / confirmed / rejected / rejected_by_tool
+    _pending_llm_proposal: Optional[str]                            # potentially/structurally proposal awaiting review
+    _category_explanation: Optional[str]                            # impact/reason/explanation required by Rules 3.4d/3.4e
 
 
     def __init__ (self, id, component_category, type, instance_name, node_terminals, model_name, multiplier, weight, collapsed,
@@ -168,6 +163,7 @@ class DefectRecord:
             self._llm_text = False
             self._llm_review_status = None
             self._pending_llm_proposal = None
+            self._category_explanation = None
         except (Exception) as e:
             raise Exception(f"[DefectRecord] Initialization error: {e}\n")
 
@@ -184,12 +180,17 @@ class DefectRecord:
         return self._detection_status
 
 
-    # [U13] Provenance of the text and state of the human review. The LLM text is not verified data: whoever reads the
-    #       Defect Coverage Details must be able to tell it apart from what the tool determines (status, weight, unknown reason).
+    # Provenance of the text and state of the human review. The LLM text is not verified data: whoever reads the Defect Coverage Details must be able to tell it apart from what the tool determines (status, weight, unknown reason)
     def set_llm_provenance(self, llm_text : bool, review_status : Optional[str] = None, pending_proposal : Optional[str] = None):
         self._llm_text = bool(llm_text)
         self._llm_review_status = review_status
         self._pending_llm_proposal = pending_proposal
+
+
+    # Explanation of the reason (Rules 3.4d/3.4e: TEST_ACCESS "impact shall be stated", DISALLOWED_STIMULUS "reason shall be stated", OTHER "explanation shall be stated").
+    # Kept apart from technical_reason, which is the generic diagnosis
+    def set_category_explanation(self, explanation : Optional[str]):
+        self._category_explanation = (explanation or "").strip() or None
 
 
     def get_pending_llm_proposal(self) -> Optional[str]:
@@ -200,8 +201,7 @@ class DefectRecord:
         self._suggested_remediation = remediation
 
 
-    # [U9] category: reason from the list of Rule 3.4d (potentially) or 3.4e (structurally undetectable).
-    #      It is optional for compatibility with the current triage module, but without it the record is not compliant.
+    # category: reason from the list of Rule 3.4d (potentially) or 3.4e (structurally undetectable)
     def set_undetectability_reason(self, undetectability_reason : str, category : Optional[str] = None):
         self._undetectability_reason = TechnicalReason.from_str(undetectability_reason)
         self._undetectability_category = None
@@ -220,7 +220,7 @@ class DefectRecord:
         return self._weight
 
 
-    # [U9] Consistency checks between status and reason
+    # Consistency checks between status and reason
     def get_compliance_issues(self) -> List[str]:
         issues = []
         reason = self._undetectability_reason
@@ -238,7 +238,8 @@ class DefectRecord:
             issues.append("Rule 3.4d (p. 56): the reason for a potentially undetectable defect must be one of the listed ones")
         if reason == TechnicalReason.STRUCTURALLY_UNDETECTABLE and not isinstance(self._undetectability_category, StructuralUndetectabilityReason):
             issues.append("Rule 3.4e (p. 56): the reason for a structurally undetectable defect must be one of the listed ones")
-        if self._undetectability_category in REASONS_REQUIRING_EXPLANATION and not self._technical_reason:
+        # the check is on the explanation of the reason, not on the generic technical_reason
+        if self._undetectability_category in REASONS_REQUIRING_EXPLANATION and not self._category_explanation:
             issues.append(f"Rules 3.4d/3.4e (p. 56): the reason '{self._undetectability_category.value}' requires a stated explanation")
         return issues
 
@@ -265,9 +266,9 @@ class DefectRecord:
             "detection_status": self._detection_status,
             "undetectability_reason": undet_reason,
             "undetectability_category": self._undetectability_category.value if self._undetectability_category else None,
+            "category_explanation": self._category_explanation,
             "technical_reason": self._technical_reason,
             "suggested_remediation": self._suggested_remediation,
-            # [U13] origin of the text and human review
             "llm_generated_text": self._llm_text,
             "llm_review_status": self._llm_review_status,
             "pending_llm_proposal": self._pending_llm_proposal,
@@ -386,7 +387,7 @@ class Optimizer:
         if manifest is None:
             raise ValueError("[Optimizer] Initialization error: no manifest configuration file provided\n")
         self._manifest_file = manifest
-        self._optimized_filename = None           # [U11]
+        self._optimized_filename = None
         try:
             self._ok_to_optimize = self._manifest_file["perform_optimization"]
         except KeyError:
@@ -395,20 +396,17 @@ class Optimizer:
                 "merge": False,
                 "collapse": False
             }
-        # [U3] PDK process corners (Rules 3.2d/3.2e, pp. 42-43) configurable from the manifest
+        # PDK process corners (Rules 3.2d/3.2e) configurable from the manifest
         if "pdk_corners" in self._manifest_file:
             ComponentCategory.configure_corners(self._manifest_file["pdk_corners"])
 
 
     def _is_really_a_param(self, param_tuple : tuple, comp_name : str):
         name = str(param_tuple[0]).lower()
-        # [U4] M (multiplier) must reach the universe: without it, merged elements and parallel instances end up
-        #      with M=1, the "merged" count is lost (Rule 3.1l, p. 32) and the weights are not multiplied by M
-        #      (Annex E.2, p. 87: "40 kΩ / 800 Ω × 2 parallel resistors"). The universe does not create parametric defects for M.
+        # M (multiplier) must reach the universe: without it, merged elements and parallel instances end up with M=1, the "merged" count is lost (Rule 3.1l) and the weights are not multiplied by M
         if name == "m":
             return True
         category = ComponentCategory.from_string(comp_name, True)
-        # [U5] categories not listed (sources, switches, ...) or not recognized: before -> KeyError / TypeError
         if category is None:
             return False
         target_parameters = {
@@ -430,7 +428,6 @@ class Optimizer:
 
         for cont in self._circuit.content:
             # Analyze only the design under test
-            # [U10] exact match on the DUT name ("dut" is a string: `in` also matched substrings)
             dut = self._manifest_file["dut"]
             dut_names = {dut} if isinstance(dut, str) else set(dut)
             if hasattr(cont, "name") and cont.name in dut_names:
@@ -535,12 +532,9 @@ class Optimizer:
                 print(f"[Optimizer::optimize_merge] Optimizer for {element_type} is still under development\n")
 
         if has_been_optimized:
-            # [U11] The optimized netlist is saved NEXT TO the original (same folder: any relative .include keep
-            #       working) and its path is exposed with get_optimized_filename(): the campaign must inject the defects
-            #       into THIS netlist, the one the universe is built on (Perm. 3.1x, Rule 3.1l, p. 32). Before it ended up
-            #       in "optimized netlists" of the tool and was not used by anyone.
+            # The optimized netlist is saved next to the original (same folder: any relative .include keep working) and its path is exposed with get_optimized_filename(): the campaign must inject the defects into this netlist, the one the universe is built on (Perm. 3.1x, Rule 3.1l, p. 32)
             optimized_dir = Path(self._circuit_filename).resolve().parent
-            optimized_filename = optimized_dir / f"optimized_{Path(self._circuit_filename).name}"     # [U6] also works with Windows paths
+            optimized_filename = optimized_dir / f"optimized_{Path(self._circuit_filename).name}"
             with open(optimized_filename, "w", encoding="utf-8") as f:
                 f.write(edacurry.write_eldo(self._circuit))
             self._optimized_filename = str(optimized_filename)
@@ -552,7 +546,7 @@ class Optimizer:
         return self._circuit
 
 
-    # [U11] Path of the optimized netlist, or None if the merge changed nothing
+    # Path of the optimized netlist, or None if the merge changed nothing
     def get_optimized_filename(self):
         return self._optimized_filename
 
@@ -576,7 +570,7 @@ class Optimizer:
             defects_list = universe_details[content]
             defects_n = len(defects_list)
             defects_index = 0
-            absorbed_indices = set()          # [U12] defects absorbed by the collapse, removed at the end
+            absorbed_indices = set()          # defects absorbed by the collapse, removed at the end
 
             while defects_index < defects_n:
                 current_defect = defects_list[defects_index]
@@ -607,11 +601,10 @@ class Optimizer:
                     defects_list[first_open_idx]["weight"] = cumulative_weight
                     defects_list[first_open_idx]["collapsed"] = len(open_indices)
 
-                    # [U12] (replaces U7) Rec. 3.1t (p. 34): the opens "should be collapsed to a single open defect in either
-                    #       terminal in the Defect Universe Details" -> ONE entry with collapsed = N, as in the examples of
-                    #       the standard (pp. 26-27 and Annex E, Table E.1, p. 85). Before the absorbed opens stayed in the file with
-                    #       weight 0 and a justification. Now they are removed; to keep the trace, the remaining entry
-                    #       lists their IDs and terminals in "collapsed_from". The total weight does not change (Rule 3.5a, p. 58).
+                    # Rec. 3.1t: the opens "should be collapsed to a single open defect in either terminal in the Defect Universe Details" -> one entry with collapsed = N, as in the examples of
+                    #       the standard (Annex E, Table E.1).
+                    # To keep the trace, the remaining entry lists their IDs and terminals in "collapsed_from".
+                    # The total weight does not change (Rule 3.5a)
                     defects_list[first_open_idx]["collapsed_from"] = [
                         {"defect_id": defects_list[i]["defect_id"],
                          "terminal": defects_list[i].get("terminal", defects_list[i].get("terminal_index"))}
@@ -767,18 +760,15 @@ class ComponentCategory(Enum):
             return [ComponentCategory.CURRENT_SWITCH, "passive"]
 
 
-    # [U2][U3] Process-corner table: (% deviation of the MIN corner, % deviation of the MAX corner) from typical.
-    # Rules 3.2d/3.2e (pp. 42-43): the deviation to use is that of the PDK PROCESS CORNER from typical.
-    # The defaults are the values used so far by the tool: they are NOT taken from the PDK, and Table E.3 (Annex E,
-    # p. 86) is an example with its own process (and gives W/L, not W and L separately). Replace them with the PDK
-    # values through the manifest key "pdk_corners", e.g.: {"mosfet": {"vth0": [-34, 14]}, "resistor": {"*": [-20, 20]}}
-    # "*" = any parameter of that category.
-    # (the tables are at module level, _DEFAULT_PDK_CORNERS / _PDK_CORNERS: inside an Enum they would become members)
-
+    # Process-corner table: (% deviation of the MIN corner, % deviation of the MAX corner) from typical.
+    # Rules 3.2d/3.2e: the deviation to use is that of the PDK PROCESS CORNER from typical.
+    # The defaults are the values used so far by the tool.
+    # Replace them with the PDK values through the manifest key "pdk_corners", e.g.: {"mosfet": {"vth0": [-34, 14]}, "resistor": {"*": [-20, 20]}}
+    # "*" = any parameter of that category
 
     @classmethod
     def configure_corners(cls, overrides : dict):
-        # [U3] Overrides the defaults with the PDK corners declared in the manifest (asymmetric values are allowed)
+        # Overrides the defaults with the PDK corners declared in the manifest (asymmetric values are allowed)
         _PDK_CORNERS.clear()
         _PDK_CORNERS.update(copy.deepcopy(_DEFAULT_PDK_CORNERS))
         for cat, params in (overrides or {}).items():
@@ -798,9 +788,7 @@ class ComponentCategory(Enum):
             print(f"[ComponentCategory::get_corner_value] Support for category {category} is still under development\n")
             return (None, None)
 
-        # [U2] The corner depends on the parameter BEING DEVIATED (param_name). Before, for the MOSFETs, the
-        #      branch was chosen on the parameters PRESENT in the component (params): having W and L, every
-        #      parameter (vth0 and tox included) received the ±27.5% of W/L.
+        # The corner depends on the parameter being deviated (param_name)
         key = str(param_name).lower() if param_name is not None else None
         if key is not None and key in table:
             pct_min, pct_max = table[key]
@@ -811,9 +799,6 @@ class ComponentCategory(Enum):
             return (None, None)
 
         pct = pct_min if dev_dir == "MIN" else pct_max
-        # [U1] Signed deviation of the direction actually applied ("-27.5%" for MIN, "+27.5%" for MAX).
-        #      Before it was "±27.5%" for both: ambiguous, since each parametric defect deviates in one
-        #      direction only (Rules 3.2d/3.2e, Rec. 3.2r). Plain ASCII characters only: no more "\u00b1" in the JSON.
         deviation_corner = f"{pct:+.1f}%"
         return (deviation_corner, typical_value * (1.0 + pct / 100.0))
 
@@ -835,7 +820,7 @@ class ComponentCategorizer:
     def calculate_defective_param_value(cls, typical_value: float, pdk_corner_value: float, dev_dir: str, df_pdk: float = 2.0) -> float:
         """
         Calculates the defective parameter value according to IEEE Std 2427-2025 Rules 3.2d, 3.2e and Recommendation 3.2q.
-        [U8] The rules distinguish an "increase in magnitude" from a "decrease in magnitude" (pp. 42-43), not MAX/MIN:
+             The rules distinguish an "increase in magnitude" from a "decrease in magnitude":
              the formula is now chosen by comparing |corner| with |typical|, so it stays correct for negative
              parameters (e.g. PMOS Vth0) and for asymmetric corners. dev_dir is only validated.
         - Rule 3.2d (increase in magnitude):
@@ -848,10 +833,10 @@ class ComponentCategorizer:
 
         deviation = pdk_corner_value - typical_value
         if abs(pdk_corner_value) >= abs(typical_value):
-            # Rule 3.2d (p. 42)
+            # Rule 3.2d
             return typical_value + deviation * df_pdk
 
-        # Rule 3.2e (p. 43)
+        # Rule 3.2e
         sign = -1.0 if typical_value < 0 else 1.0
         magnitude = max(abs(typical_value) - abs(deviation) * df_pdk, abs(pdk_corner_value) / df_pdk)
         return sign * magnitude

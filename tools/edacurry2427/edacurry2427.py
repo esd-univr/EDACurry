@@ -316,6 +316,21 @@ if __name__ == '__main__':
     analyzer.analyze()
     print("[EDACURRY2427] Done\n")
 
+    # Rec. 3.1s: The Defect Universe Details should indicate for each defect whether it is potentially or structurally undetectable.
+    # The classification exists only after the analysis and the human review: the Defect Universe Details is updated and rewritten.
+    records = {d.get_info()["defect_record"]["id"]: d.get_record().get_info() for d in defect_universe}
+    for defects in defect_universe_details.values():
+        for d in defects:
+            if "defect_type" not in d:
+                continue
+            reason = records.get(d.get("defect_id"), {}).get("undetectability_reason")
+            classified = reason in ("potentially_undetectable", "structurally_undetectable")
+            d["potentially_undetectable"] = reason == "potentially_undetectable"
+            d["structurally_undetectable"] = reason == "structurally_undetectable"
+            d["undetectability_category"] = records[d["defect_id"]].get("undetectability_category") if classified else None
+    print(f"[EDACURRY2427] Updating {defect_universe_output} with the undetectability classification (Rec. 3.1s)...")
+    write_json(defect_universe_output, defect_universe_details)
+
     # Saving detection information as a JSON file inside the output directory (defect coverage details)
     defect_coverage_output = output_dir/"defect_coverage_details.json"
     # Saving defect record using defect id as key

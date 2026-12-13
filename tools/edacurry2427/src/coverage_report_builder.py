@@ -478,6 +478,10 @@ class CoverageReportBuilder:
         if include_bulk_opens:
             not_exercised_clauses.append("3.1z)")
 
+        # Known limitations retrieved from manifest ("known_limitations"):
+        # mandatory rules not fully satisfied due to external causes (e.g. a parser bug).
+        known_limitations = [lim for lim in (self._manifest.get("known_limitations")) or [] if isinstance(lim, dict) and lim.get("description")]
+
         def sort_key(clause_str):
             parts = clause_str.rstrip(")").split(".")
             sec = int(parts[0])
@@ -495,6 +499,22 @@ class CoverageReportBuilder:
             subsequent_indent="     "
         )
         coverage_report += self._format_paragraph(not_exercised_str, initial_indent="     ", subsequent_indent="     ") + "\n"
+
+        # Add known limitations, if present
+        if known_limitations:
+            coverage_report += self._format_paragraph(
+                "- Known limitations (mandatory Rules not fully satisfied):",
+                initial_indent="   ",
+                subsequent_indent="    "
+            )
+            for lim in known_limitations:
+                rules = ", ".join(lim.get("rules") or []) or "N/A"
+                coverage_report += self._format_paragraph(
+                    f"Rules {rules}: {lim['description']}",
+                    initial_indent="   ",
+                    subsequent_indent="    "
+                )
+            coverage_report += "\n"
 
         # Structured Annex K items for clean text wrapping (Rule 3.7c)
         annex_k_sections = [

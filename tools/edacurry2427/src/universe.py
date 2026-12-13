@@ -16,8 +16,8 @@ import math
 
 # =============================================================================================
 # Constants for the weighting algorithm of hard defects.
-# Source: IEEE Std 2427-2025, Annex E (informative), E.2 "Algorithm for weighting hard defects", p. 87
-# The weighting methodology must be declared in the Defect Coverage Summary (Rule 3.5b, p. 58).
+# Source: IEEE Std 2427-2025, Annex E (informative), E.2 "Algorithm for weighting hard defects"
+# The weighting methodology must be declared in the Defect Coverage Summary (Rule 3.5b).
 # =============================================================================================
 UM = 1e-6                                   # 1 µm in metres: the netlist W/L are in metres
 SHORT_WEIGHT_ANY_TO_BULK = 1.0              # Annex E.2: "any-to-bulk short  1" (not multiplied by M, see D41 = 350 + 1)
@@ -456,7 +456,7 @@ class DefectEngine:
                                     excluded_reason = self._exclusion_text(f"{comp_master} component is excluded by the analysis as indicated in the manifest file", excl_cont.get("exclusion_reason"))
                                     break
 
-                        # Components merged during optimization (Rule 3.1l, p. 32)
+                        # Components merged during optimization (Rule 3.1l)
                         merged = m_param[1]
 
                         if not no_2427_defect:
@@ -1750,6 +1750,16 @@ class DefectEngine:
         return defect_universe_raw
 
 
+    # M is always written as an integer when integral
+    @staticmethod
+    def _as_number(value):
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return value
+        return int(value) if value.is_integer() else value
+
+
     def _excluded_entries(self, key: str) -> dict:
         entries = self._excluded_target.get(key) or []
         return {e["name"]: e.get("exclusion_reason") for e in entries if isinstance(e, dict) and e.get("name")}
@@ -1968,7 +1978,7 @@ class DefectEngine:
                     "element_type": cat,
                     "model": sig[0],
                     "terminals": terminals,
-                    "multiplier": next((p[1] for p in sig[2] if str(p[0]).lower() == "m"), 1),
+                    "multiplier": self._as_number(next((p[1] for p in sig[2] if str(p[0]).lower() == "m"), 1)),
                     "No_2427_defect": no_2427,
                 }
                 if comp.name in excluded_components:
