@@ -42,6 +42,9 @@ public:
   virtual void enterLang(SPECTREParser::LangContext * /*ctx*/) override { }
   virtual void exitLang(SPECTREParser::LangContext * /*ctx*/) override { }
 
+  virtual void enterLang_statement(SPECTREParser::Lang_statementContext * /*ctx*/) override { }
+  virtual void exitLang_statement(SPECTREParser::Lang_statementContext * /*ctx*/) override { }
+
   virtual void enterLibrary(SPECTREParser::LibraryContext * /*ctx*/) override { }
   virtual void exitLibrary(SPECTREParser::LibraryContext * /*ctx*/) override { }
 
@@ -312,20 +315,20 @@ public:
   virtual void enterComponent_id(SPECTREParser::Component_idContext * /*ctx*/) override { }
   virtual void exitComponent_id(SPECTREParser::Component_idContext * /*ctx*/) override { }
 
+  virtual void enterComponent_connection(SPECTREParser::Component_connectionContext * /*ctx*/) override { }
+  virtual void exitComponent_connection(SPECTREParser::Component_connectionContext * /*ctx*/) override { }
+
+  virtual void enterComponent_term(SPECTREParser::Component_termContext * /*ctx*/) override { }
+  virtual void exitComponent_term(SPECTREParser::Component_termContext * /*ctx*/) override { }
+
   virtual void enterComponent_master(SPECTREParser::Component_masterContext * /*ctx*/) override { }
   virtual void exitComponent_master(SPECTREParser::Component_masterContext * /*ctx*/) override { }
 
   virtual void enterComponent_attribute(SPECTREParser::Component_attributeContext * /*ctx*/) override { }
   virtual void exitComponent_attribute(SPECTREParser::Component_attributeContext * /*ctx*/) override { }
 
-  virtual void enterComponent_value(SPECTREParser::Component_valueContext * /*ctx*/) override { }
-  virtual void exitComponent_value(SPECTREParser::Component_valueContext * /*ctx*/) override { }
-
   virtual void enterComponent_value_list(SPECTREParser::Component_value_listContext * /*ctx*/) override { }
   virtual void exitComponent_value_list(SPECTREParser::Component_value_listContext * /*ctx*/) override { }
-
-  virtual void enterComponent_analysis(SPECTREParser::Component_analysisContext * /*ctx*/) override { }
-  virtual void exitComponent_analysis(SPECTREParser::Component_analysisContext * /*ctx*/) override { }
 
   virtual void enterNode_list(SPECTREParser::Node_listContext * /*ctx*/) override { }
   virtual void exitNode_list(SPECTREParser::Node_listContext * /*ctx*/) override { }
@@ -345,23 +348,26 @@ public:
   virtual void enterNode(SPECTREParser::NodeContext * /*ctx*/) override { }
   virtual void exitNode(SPECTREParser::NodeContext * /*ctx*/) override { }
 
-  virtual void enterExpression(SPECTREParser::ExpressionContext * /*ctx*/) override { }
-  virtual void exitExpression(SPECTREParser::ExpressionContext * /*ctx*/) override { }
+  virtual void enterExprParen(SPECTREParser::ExprParenContext * /*ctx*/) override { }
+  virtual void exitExprParen(SPECTREParser::ExprParenContext * /*ctx*/) override { }
 
-  virtual void enterExpression_unary(SPECTREParser::Expression_unaryContext * /*ctx*/) override { }
-  virtual void exitExpression_unary(SPECTREParser::Expression_unaryContext * /*ctx*/) override { }
+  virtual void enterExprAtom(SPECTREParser::ExprAtomContext * /*ctx*/) override { }
+  virtual void exitExprAtom(SPECTREParser::ExprAtomContext * /*ctx*/) override { }
+
+  virtual void enterExprCall(SPECTREParser::ExprCallContext * /*ctx*/) override { }
+  virtual void exitExprCall(SPECTREParser::ExprCallContext * /*ctx*/) override { }
+
+  virtual void enterExprBinary(SPECTREParser::ExprBinaryContext * /*ctx*/) override { }
+  virtual void exitExprBinary(SPECTREParser::ExprBinaryContext * /*ctx*/) override { }
+
+  virtual void enterExprUnary(SPECTREParser::ExprUnaryContext * /*ctx*/) override { }
+  virtual void exitExprUnary(SPECTREParser::ExprUnaryContext * /*ctx*/) override { }
+
+  virtual void enterExprTernary(SPECTREParser::ExprTernaryContext * /*ctx*/) override { }
+  virtual void exitExprTernary(SPECTREParser::ExprTernaryContext * /*ctx*/) override { }
 
   virtual void enterExpression_function_call(SPECTREParser::Expression_function_callContext * /*ctx*/) override { }
   virtual void exitExpression_function_call(SPECTREParser::Expression_function_callContext * /*ctx*/) override { }
-
-  virtual void enterExpression_pair(SPECTREParser::Expression_pairContext * /*ctx*/) override { }
-  virtual void exitExpression_pair(SPECTREParser::Expression_pairContext * /*ctx*/) override { }
-
-  virtual void enterExpression_scope(SPECTREParser::Expression_scopeContext * /*ctx*/) override { }
-  virtual void exitExpression_scope(SPECTREParser::Expression_scopeContext * /*ctx*/) override { }
-
-  virtual void enterExpression_operator(SPECTREParser::Expression_operatorContext * /*ctx*/) override { }
-  virtual void exitExpression_operator(SPECTREParser::Expression_operatorContext * /*ctx*/) override { }
 
   virtual void enterExpression_atom(SPECTREParser::Expression_atomContext * /*ctx*/) override { }
   virtual void exitExpression_atom(SPECTREParser::Expression_atomContext * /*ctx*/) override { }

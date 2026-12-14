@@ -49,6 +49,20 @@ public:
         return _title;
     }
 
+    /// @brief Sets the dialect the circuit was read from.
+    /// @param netlist_type the dialect.
+    inline void setNetlistType(NetlistType netlist_type)
+    {
+        _netlist_type = netlist_type;
+    }
+
+    /// @brief Gets the dialect the circuit was read from.
+    /// @return The dialect, net_none for a circuit built by a script.
+    inline NetlistType getNetlistType() const
+    {
+        return _netlist_type;
+    }
+
     /// @brief Provides a string representation of the object for **debugging** purposes.
     /// @return the string representation.
     std::string toString() const override;
@@ -63,6 +77,8 @@ public:
 private:
     /// The netlist title.
     std::string _title;
+    /// The dialect the circuit was read from.
+    NetlistType _netlist_type = net_none;
 };
 
 } // namespace edacurry::structure

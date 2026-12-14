@@ -36,6 +36,8 @@ public:
 
     virtual antlrcpp::Any visitLang(SPECTREParser::LangContext *context) = 0;
 
+    virtual antlrcpp::Any visitLang_statement(SPECTREParser::Lang_statementContext *context) = 0;
+
     virtual antlrcpp::Any visitLibrary(SPECTREParser::LibraryContext *context) = 0;
 
     virtual antlrcpp::Any visitLibrary_header(SPECTREParser::Library_headerContext *context) = 0;
@@ -216,15 +218,15 @@ public:
 
     virtual antlrcpp::Any visitComponent_id(SPECTREParser::Component_idContext *context) = 0;
 
+    virtual antlrcpp::Any visitComponent_connection(SPECTREParser::Component_connectionContext *context) = 0;
+
+    virtual antlrcpp::Any visitComponent_term(SPECTREParser::Component_termContext *context) = 0;
+
     virtual antlrcpp::Any visitComponent_master(SPECTREParser::Component_masterContext *context) = 0;
 
     virtual antlrcpp::Any visitComponent_attribute(SPECTREParser::Component_attributeContext *context) = 0;
 
-    virtual antlrcpp::Any visitComponent_value(SPECTREParser::Component_valueContext *context) = 0;
-
     virtual antlrcpp::Any visitComponent_value_list(SPECTREParser::Component_value_listContext *context) = 0;
-
-    virtual antlrcpp::Any visitComponent_analysis(SPECTREParser::Component_analysisContext *context) = 0;
 
     virtual antlrcpp::Any visitNode_list(SPECTREParser::Node_listContext *context) = 0;
 
@@ -238,17 +240,19 @@ public:
 
     virtual antlrcpp::Any visitNode(SPECTREParser::NodeContext *context) = 0;
 
-    virtual antlrcpp::Any visitExpression(SPECTREParser::ExpressionContext *context) = 0;
+    virtual antlrcpp::Any visitExprParen(SPECTREParser::ExprParenContext *context) = 0;
 
-    virtual antlrcpp::Any visitExpression_unary(SPECTREParser::Expression_unaryContext *context) = 0;
+    virtual antlrcpp::Any visitExprAtom(SPECTREParser::ExprAtomContext *context) = 0;
+
+    virtual antlrcpp::Any visitExprCall(SPECTREParser::ExprCallContext *context) = 0;
+
+    virtual antlrcpp::Any visitExprBinary(SPECTREParser::ExprBinaryContext *context) = 0;
+
+    virtual antlrcpp::Any visitExprUnary(SPECTREParser::ExprUnaryContext *context) = 0;
+
+    virtual antlrcpp::Any visitExprTernary(SPECTREParser::ExprTernaryContext *context) = 0;
 
     virtual antlrcpp::Any visitExpression_function_call(SPECTREParser::Expression_function_callContext *context) = 0;
-
-    virtual antlrcpp::Any visitExpression_pair(SPECTREParser::Expression_pairContext *context) = 0;
-
-    virtual antlrcpp::Any visitExpression_scope(SPECTREParser::Expression_scopeContext *context) = 0;
-
-    virtual antlrcpp::Any visitExpression_operator(SPECTREParser::Expression_operatorContext *context) = 0;
 
     virtual antlrcpp::Any visitExpression_atom(SPECTREParser::Expression_atomContext *context) = 0;
 

@@ -20,7 +20,7 @@ XmlBackend::XmlBackend()
 
 int XmlBackend::visitCircuit(const std::shared_ptr<structure::Circuit> &e)
 {
-    ss << "<circuit name='" << e->getName() << "'>\n"
+    ss << "<circuit name='" << e->getName() << "' netlist_type='" << netlist_type_to_plain_string(e->getNetlistType()) << "'>\n"
        << ind_increase;
     if (!e->nodes.empty()) {
         ss << "<nodes>\n"
@@ -60,7 +60,8 @@ int XmlBackend::visitAnalysis(const std::shared_ptr<structure::Analysis> &e)
 
 int XmlBackend::visitComponent(const std::shared_ptr<structure::Component> &e)
 {
-    ss << "<component name='" << e->getName() << "' master='" << e->getMaster() << "'>\n"
+    ss << "<component name='" << e->getName() << "' master='" << e->getMaster()
+       << "' device_type='" << device_type_to_plain_string(e->getDeviceType()) << "'>\n"
        << ind_increase;
     if (!e->nodes.empty()) {
         ss << "<nodes>\n"

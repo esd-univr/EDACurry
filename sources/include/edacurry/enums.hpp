@@ -218,6 +218,7 @@ enum ControlType {
     // ctrl_defwave, ///<
     ctrl_temp, ///<
     ctrl_meas, ///<
+    ctrl_param, ///< Parameters local to a subcircuit (`.param` in its body); those of its header are Subckt::parameters.
     // ctrl_connect, ///<
     // ctrl_value_access, ///<
 };
@@ -231,5 +232,80 @@ std::string control_type_to_plain_string(ControlType e);
 /// @param s the plain string.
 /// @return The type of control statement.
 ControlType plain_string_to_control_type(const std::string &s);
+
+/// @brief The kind of device that a component instantiates, whatever the dialect it was read from.
+/// @details SPICE dialects (Eldo, HSPICE, ngspice) encode it in the first letter of the
+/// instance name, Spectre in the master. The frontends fill it in, so that every backend
+/// can spell the same device in its own dialect: Spectre `I0 (a b) inv` and Eldo
+/// `XI0 a b inv` are both a dev_subckt_instance.
+enum DeviceType {
+    dev_unknown,         ///< Not known, e.g. a component created by a script: backends print it as it is.
+    dev_resistor,        ///< Resistor (SPICE `R`, Spectre `resistor`).
+    dev_capacitor,       ///< Capacitor (SPICE `C`, Spectre `capacitor`).
+    dev_inductor,        ///< Inductor (SPICE `L`, Spectre `inductor`).
+    dev_mutual_inductor, ///< Mutual inductance (SPICE `K`, Spectre `mutual_inductor`).
+    dev_vsource,         ///< Independent voltage source (SPICE `V`, Spectre `vsource`).
+    dev_isource,         ///< Independent current source (SPICE `I`, Spectre `isource`).
+    dev_vcvs,            ///< Voltage-controlled voltage source (SPICE `E`, Spectre `vcvs`).
+    dev_cccs,            ///< Current-controlled current source (SPICE `F`, Spectre `cccs`).
+    dev_vccs,            ///< Voltage-controlled current source (SPICE `G`, Spectre `vccs`).
+    dev_ccvs,            ///< Current-controlled voltage source (SPICE `H`, Spectre `ccvs`).
+    dev_diode,           ///< Diode (SPICE `D`, Spectre model of type `diode`).
+    dev_bjt,             ///< Bipolar transistor (SPICE `Q`, Spectre model of type `bjt`, `vbic`, ...).
+    dev_jfet,            ///< Junction FET (SPICE `J`, Spectre model of type `jfet`).
+    dev_mosfet,          ///< MOSFET (SPICE `M`, Spectre model of a MOS type such as `bsim4`).
+    dev_subckt_instance, ///< Subcircuit instance (SPICE `X`, Spectre master naming a subckt).
+    dev_switch,          ///< Voltage-controlled switch (SPICE `S`).
+    dev_tline,           ///< Lossless transmission line (SPICE `T`, Spectre `tline`).
+    dev_other            ///< A device of one dialect that has no counterpart in the others.
+};
+
+/// @brief Return the string representation of the given device type (e.g. dev_resistor returns "dev_resistor").
+/// @param e the device type.
+/// @return The string representation of the device type.
+std::string device_type_to_plain_string(DeviceType e);
+
+/// @brief Return the device type for given string (e.g. "dev_resistor" returns dev_resistor).
+/// @param s the plain string.
+/// @return The device type, dev_unknown if the string names none.
+DeviceType plain_string_to_device_type(const std::string &s);
+
+/// @brief Return the letter that starts the name of a SPICE instance of the given device type.
+/// @param e the device type.
+/// @return The upper-case letter, or '\0' if the device has no SPICE letter.
+char device_type_to_spice_letter(DeviceType e);
+
+/// @brief Return the device type of a SPICE instance whose name starts with the given letter.
+/// @param l the first letter of the instance name (case-insensitive).
+/// @return The device type, dev_unknown if the letter is not a standard SPICE device letter.
+DeviceType spice_letter_to_device_type(char l);
+
+/// @brief Return the Spectre built-in primitive that implements the given device without a model.
+/// @param e the device type.
+/// @return The primitive (e.g. "resistor"), or an empty string if the device needs a model.
+std::string device_type_to_spectre_primitive(DeviceType e);
+
+/// @brief Return the device type of a Spectre built-in primitive used as master.
+/// @param master the master (case-insensitive).
+/// @return The device type, dev_unknown if @p master is not a primitive that needs no model.
+DeviceType spectre_primitive_to_device_type(const std::string &master);
+
+/// @brief Return the device type of a Spectre model type (e.g. "bsim4" returns dev_mosfet).
+/// @param model_master the master of a Spectre `model` statement (case-insensitive).
+/// @return The device type, dev_unknown if the model type is not known.
+DeviceType spectre_model_to_device_type(const std::string &model_master);
+
+/// @brief Return the device type of a SPICE model type (e.g. "nmos" returns dev_mosfet).
+/// @param model_type the type of a SPICE `.model` statement (case-insensitive): nmos, pmos,
+/// npn, pnp, lpnp, d, njf, pjf, r, res, c, cap, l, ind, sw, csw.
+/// @return The device type, dev_unknown if the model type is not known.
+DeviceType spice_model_to_device_type(const std::string &model_type);
+
+/// @brief Return how tightly the given binary operator binds: higher values bind tighter.
+/// @details The AST keeps the structure of an expression, not its parentheses, so
+/// the backends use this to print the parentheses that the structure requires.
+/// @param e the operator.
+/// @return The precedence, 0 for operators that are not binary.
+int operator_precedence(Operator e);
 
 } // namespace edacurry

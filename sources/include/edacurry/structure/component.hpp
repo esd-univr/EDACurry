@@ -42,6 +42,14 @@ public:
     /// @return <tt>True</tt> if names are equals.
     bool matchMaster(const std::string &master) const;
 
+    /// @brief Sets the kind of device that the component instantiates.
+    /// @param type the device type.
+    void setDeviceType(DeviceType type);
+
+    /// @brief Gets the kind of device that the component instantiates.
+    /// @return The device type: dev_unknown unless a frontend or the user set it.
+    DeviceType getDeviceType() const;
+
     /// @brief Searches for a parameter by name.
     /// @param name The name of the parameter (left-hand side).
     /// @return A shared pointer to the matching parameter, or nullptr if not found.
@@ -71,8 +79,10 @@ public:
     }
 
 private:
-    /// The name of the master.
+    /// The name of the master: a model or a subcircuit; empty for a primitive without model.
     std::string _master;
+    /// The kind of device, independent of the dialect.
+    DeviceType _device_type;
 };
 
 } // namespace edacurry::structure

@@ -49,6 +49,10 @@ public:
     return visitChildren(ctx);
   }
 
+  virtual antlrcpp::Any visitLang_statement(SPECTREParser::Lang_statementContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
   virtual antlrcpp::Any visitLibrary(SPECTREParser::LibraryContext *ctx) override {
     return visitChildren(ctx);
   }
@@ -409,6 +413,14 @@ public:
     return visitChildren(ctx);
   }
 
+  virtual antlrcpp::Any visitComponent_connection(SPECTREParser::Component_connectionContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual antlrcpp::Any visitComponent_term(SPECTREParser::Component_termContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
   virtual antlrcpp::Any visitComponent_master(SPECTREParser::Component_masterContext *ctx) override {
     return visitChildren(ctx);
   }
@@ -417,15 +429,7 @@ public:
     return visitChildren(ctx);
   }
 
-  virtual antlrcpp::Any visitComponent_value(SPECTREParser::Component_valueContext *ctx) override {
-    return visitChildren(ctx);
-  }
-
   virtual antlrcpp::Any visitComponent_value_list(SPECTREParser::Component_value_listContext *ctx) override {
-    return visitChildren(ctx);
-  }
-
-  virtual antlrcpp::Any visitComponent_analysis(SPECTREParser::Component_analysisContext *ctx) override {
     return visitChildren(ctx);
   }
 
@@ -453,27 +457,31 @@ public:
     return visitChildren(ctx);
   }
 
-  virtual antlrcpp::Any visitExpression(SPECTREParser::ExpressionContext *ctx) override {
+  virtual antlrcpp::Any visitExprParen(SPECTREParser::ExprParenContext *ctx) override {
     return visitChildren(ctx);
   }
 
-  virtual antlrcpp::Any visitExpression_unary(SPECTREParser::Expression_unaryContext *ctx) override {
+  virtual antlrcpp::Any visitExprAtom(SPECTREParser::ExprAtomContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual antlrcpp::Any visitExprCall(SPECTREParser::ExprCallContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual antlrcpp::Any visitExprBinary(SPECTREParser::ExprBinaryContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual antlrcpp::Any visitExprUnary(SPECTREParser::ExprUnaryContext *ctx) override {
+    return visitChildren(ctx);
+  }
+
+  virtual antlrcpp::Any visitExprTernary(SPECTREParser::ExprTernaryContext *ctx) override {
     return visitChildren(ctx);
   }
 
   virtual antlrcpp::Any visitExpression_function_call(SPECTREParser::Expression_function_callContext *ctx) override {
-    return visitChildren(ctx);
-  }
-
-  virtual antlrcpp::Any visitExpression_pair(SPECTREParser::Expression_pairContext *ctx) override {
-    return visitChildren(ctx);
-  }
-
-  virtual antlrcpp::Any visitExpression_scope(SPECTREParser::Expression_scopeContext *ctx) override {
-    return visitChildren(ctx);
-  }
-
-  virtual antlrcpp::Any visitExpression_operator(SPECTREParser::Expression_operatorContext *ctx) override {
     return visitChildren(ctx);
   }
 

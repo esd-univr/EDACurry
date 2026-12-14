@@ -7,6 +7,7 @@
 
 #include "edacurry/frontend/xml_frontend.hpp"
 #include "edacurry/classes.hpp"
+#include "edacurry/structure/relink.hpp"
 
 #include <pugixml.hpp>
 #include <iostream>
@@ -132,10 +133,13 @@ static std::shared_ptr<edacurry::structure::ValueList> visitValueList(const pugi
 {
     auto entity = std::make_shared<edacurry::structure::ValueList>();
     entity->setDelimiterType(edacurry::plain_string_to_delimiter_type(e.attribute("delimiter").as_string()));
-    for (const auto &it : e.child("values").children("value")) {
+    // The XML backend writes the values right below <list>; a <values> wrapper is read too.
+    const pugi::xml_node values = e.child("values") ? e.child("values") : e;
+    for (const auto &it : values.children("value")) {
         entity->values.push_back(visitValue(it));
     }
-    return 0;
+    // Returning 0 here made every list read from XML vanish.
+    return entity;
 }
 
 static std::shared_ptr<edacurry::structure::Parameter> visitParameter(const pugi::xml_node &e)
@@ -153,6 +157,7 @@ static std::shared_ptr<edacurry::structure::Component> visitComponent(const pugi
     auto entity = std::make_shared<edacurry::structure::Component>();
     entity->setName(e.attribute("name").as_string());
     entity->setMaster(e.attribute("master").as_string());
+    entity->setDeviceType(edacurry::plain_string_to_device_type(e.attribute("device_type").as_string()));
     for (const auto &it : e.child("nodes").children("node")) {
         entity->nodes.push_back(visitNode(it));
     }
@@ -297,6 +302,7 @@ static std::shared_ptr<edacurry::structure::Circuit> visitCircuit(const pugi::xm
 {
     auto entity = std::make_shared<edacurry::structure::Circuit>();
     entity->setName(e.attribute("name").as_string());
+    entity->setNetlistType(edacurry::plain_string_to_netlist_type(e.attribute("netlist_type").as_string()));
     for (const auto &it : e.child("nodes").children("node")) {
         entity->nodes.push_back(visitNode(it));
     }
@@ -320,7 +326,10 @@ std::shared_ptr<edacurry::structure::Object> parse_xml(const std::string &path)
         std::cerr << "Failed to parse `" << path << "`\n";
         return nullptr;
     }
-    return visitCircuit(doc.child("circuit"));
+    std::shared_ptr<edacurry::structure::Object> circuit = visitCircuit(doc.child("circuit"));
+    // The objects are built without the Factory: give them their owners and parents.
+    structure::relink(circuit);
+    return circuit;
 }
 
 } // namespace edacurry::frontend
