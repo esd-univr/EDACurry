@@ -182,3 +182,54 @@ class HierarchyUniquifier:
         """Writes, for every copy, the instance path, the original cell and the map from its ports to flattened nets."""
         with open(map_path, "w") as f:
             json.dump({"dut_instance": self._dut_instance, "globals": sorted(self._globals), "copies": self._mapping}, f, indent=1)
+
+
+def dut_node_map(netlist_path: Path | str, instance_paths: dict) -> dict:
+    """Ports of every subcircuit copy of a uniquified netlist (see HierarchyUniquifier.uniquify), resolved to nodes of the DUT.
+
+    Returns {copy name: {port: DUT node}}. A DUT node is named after the instance path of the cell that owns it, e.g.
+    'XI83.inh_lSup' for the port inh_lSup of the DUT root cell instantiated as XI83, or 'XI83.XI7.net014' for an internal
+    node of the copy XI83.XI7; global nodes keep their name. The resolution stops at the ports of the DUT root cell, so
+    two DUT ports that only the testbench connects stay distinct nodes. Two ports of a copy that resolve to the same DUT
+    node are one node of the flattened design: a short between element terminals on them is not a short site (Rule
+    3.1b), even though their local names differ.
+    instance_paths: {copy name: instance path}, as returned by HierarchyUniquifier.uniquify."""
+    lines = HierarchyUniquifier._logical_lines(Path(netlist_path))
+    globals_ = {"0", "gnd", "gnd!"}
+    ports, body, current = {}, {}, None
+    for line in lines:
+        low, tokens = line.lower(), line.split()
+        if low.startswith(".global"):
+            globals_.update(t.lower() for t in tokens[1:])
+        if low.startswith(".subckt"):
+            current = tokens[1]
+            ports[current] = [p for p in tokens[2:] if "=" not in p]
+            body[current] = []
+            continue
+        if low.startswith(".ends"):
+            current = None
+            continue
+        if current is not None:
+            body[current].append(line)
+    is_global = lambda n: n.lower() in globals_ or n.endswith("!")
+    copies = set(instance_paths)
+    parent_of = {}              # copy -> (parent subcircuit, nodes connected to the ports of the copy)
+    for parent, parent_body in body.items():
+        for line in parent_body:
+            if line[0] in "Xx":
+                tokens = line.split()
+                mi = HierarchyUniquifier._master_index(tokens)
+                if tokens[mi] in copies:
+                    parent_of[tokens[mi]] = (parent, tokens[1:mi])
+    resolved = {}
+    for copy in sorted(copies, key=lambda c: instance_paths[c].count(".")):     # parents before their children
+        path = instance_paths[copy]
+        if copy not in parent_of:                                                # DUT root cell
+            resolved[copy] = {p: f"{path}.{p}" for p in ports.get(copy, [])}
+            continue
+        parent, nets = parent_of[copy]
+        parent_ports = resolved.get(parent, {})
+        parent_path = instance_paths.get(parent, parent)
+        resolved[copy] = {p: n if is_global(n) else parent_ports.get(n, f"{parent_path}.{n}")
+                          for p, n in zip(ports.get(copy, []), nets)}
+    return resolved
