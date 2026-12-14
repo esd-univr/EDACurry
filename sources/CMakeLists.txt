@@ -222,6 +222,7 @@ pybind11_add_module(
         ${PROJECT_SOURCE_DIR}/src/edacurry/backend/eldo_backend.cpp
         ${PROJECT_SOURCE_DIR}/src/edacurry/backend/ngspice_backend.cpp
         ${PROJECT_SOURCE_DIR}/src/edacurry/backend/spectre_backend.cpp
+        ${PROJECT_SOURCE_DIR}/src/edacurry/backend/translation.cpp
         ${PROJECT_SOURCE_DIR}/src/edacurry/features/named_object.cpp
         ${PROJECT_SOURCE_DIR}/src/edacurry/features/visitable_object.cpp
         ${PROJECT_SOURCE_DIR}/src/antlr4parser/ELDOLexer.cpp

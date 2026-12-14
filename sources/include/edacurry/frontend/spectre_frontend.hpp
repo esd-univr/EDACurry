@@ -33,16 +33,6 @@ std::shared_ptr<structure::Value> to_number(antlr4::tree::TerminalNode *ctx,   F
 /// @return The corresponding operator enum value.
 Operator to_operator_internal(const std::string &op_str);
 
-/// @brief Converts an expression operator context to an operator.
-/// @param ctx The expression operator context.
-/// @return The corresponding operator enum value.
-Operator to_operator(SPECTREParser::Expression_operatorContext *ctx);
-
-/// @brief Converts an expression unary context to an operator.
-/// @param ctx The expression unary context.
-/// @return The corresponding operator enum value.
-Operator to_operator(SPECTREParser::Expression_unaryContext *ctx);
-
 class SPECTREFrontend : public SPECTREParserBaseVisitor {
 public:
     antlr4::CommonTokenStream &tokens;
@@ -251,11 +241,7 @@ public:
 
     antlrcpp::Any visitComponent_attribute(SPECTREParser::Component_attributeContext *ctx) override;
 
-    antlrcpp::Any visitComponent_value(SPECTREParser::Component_valueContext *ctx) override;
-
     antlrcpp::Any visitComponent_value_list(SPECTREParser::Component_value_listContext *ctx) override;
-
-    antlrcpp::Any visitComponent_analysis(SPECTREParser::Component_analysisContext *ctx) override;
 
     antlrcpp::Any visitNode_list(SPECTREParser::Node_listContext *ctx) override;
 
@@ -269,21 +255,19 @@ public:
 
     antlrcpp::Any visitNode(SPECTREParser::NodeContext *ctx) override;
 
-    antlrcpp::Any visitExpression(SPECTREParser::ExpressionContext *ctx) override;
+    antlrcpp::Any visitExprParen(SPECTREParser::ExprParenContext *ctx) override;
 
-    antlrcpp::Any visitExpression_unary(SPECTREParser::Expression_unaryContext *ctx) override;
+    antlrcpp::Any visitExprUnary(SPECTREParser::ExprUnaryContext *ctx) override;
+
+    antlrcpp::Any visitExprBinary(SPECTREParser::ExprBinaryContext *ctx) override;
+
+    antlrcpp::Any visitExprTernary(SPECTREParser::ExprTernaryContext *ctx) override;
 
     antlrcpp::Any visitExpression_function_call(SPECTREParser::Expression_function_callContext *ctx) override;
-
-    antlrcpp::Any visitExpression_pair(SPECTREParser::Expression_pairContext *ctx) override;
-
-    antlrcpp::Any visitExpression_scope(SPECTREParser::Expression_scopeContext *ctx) override;
 
     antlrcpp::Any visitArray_expression(SPECTREParser::Array_expressionContext *ctx) override;
 
     antlrcpp::Any visitArray_item(SPECTREParser::Array_itemContext *ctx) override;
-
-    antlrcpp::Any visitExpression_operator(SPECTREParser::Expression_operatorContext *ctx) override;
 
     antlrcpp::Any visitExpression_atom(SPECTREParser::Expression_atomContext *ctx) override;
 
@@ -320,7 +304,17 @@ public:
         return _root;
     }
 
+    /// @brief Tells whether a `simulator lang=spectre insensitive=yes` statement made
+    /// names case-insensitive.
+    bool isInsensitive() const
+    {
+        return _insensitive;
+    }
+
 private:
+    /// @brief Set by `simulator lang=spectre insensitive=yes`.
+    bool _insensitive = false;
+
     /// @brief Stack of objects to be visited.
     std::vector<std::shared_ptr<structure::Object> > _stack;
 
@@ -361,8 +355,21 @@ private:
 };
 
 /// @brief Parses a SPECTRE file and returns the root object of the netlist.
+/// @details Blocks between `simulator lang=spice` and `simulator lang=spectre` are read
+/// with the Eldo (SPICE) frontend and merged into the same circuit. Every component
+/// gets its device type: from the master (built-in primitive, `model` or `subckt` of
+/// the netlist) or, for a master defined in a file that is not read, from the name,
+/// with a warning on the standard error.
 /// @param path The path to the SPECTRE file.
-/// @return A shared pointer to the root object of the netlist.
+/// @return A shared pointer to the root object of the netlist (a Circuit).
+/// @throws std::runtime_error if the file cannot be read or contains syntax errors.
 std::shared_ptr<edacurry::structure::Object> parse_spectre(const std::string &path);
+
+/// @brief Parses SPECTRE text, as parse_spectre() does for a file.
+/// @param content The netlist text.
+/// @param source_name The name used in error messages.
+/// @return A shared pointer to the root object of the netlist (a Circuit).
+/// @throws std::runtime_error if the text contains syntax errors.
+std::shared_ptr<edacurry::structure::Object> parse_spectre_string(const std::string &content, const std::string &source_name = "<string>");
 
 } // namespace edacurry::frontend

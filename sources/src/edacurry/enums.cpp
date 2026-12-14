@@ -6,8 +6,312 @@
 
 #include "edacurry/enums.hpp"
 
+#include <algorithm>
+#include <cctype>
+
 namespace edacurry
 {
+namespace
+{
+std::string lower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+
+bool starts_with(const std::string &s, const char *prefix)
+{
+    return s.rfind(prefix, 0) == 0;
+}
+} // namespace
+
+std::string device_type_to_plain_string(DeviceType e)
+{
+    switch (e) {
+    case dev_resistor:
+        return "dev_resistor";
+    case dev_capacitor:
+        return "dev_capacitor";
+    case dev_inductor:
+        return "dev_inductor";
+    case dev_mutual_inductor:
+        return "dev_mutual_inductor";
+    case dev_vsource:
+        return "dev_vsource";
+    case dev_isource:
+        return "dev_isource";
+    case dev_vcvs:
+        return "dev_vcvs";
+    case dev_cccs:
+        return "dev_cccs";
+    case dev_vccs:
+        return "dev_vccs";
+    case dev_ccvs:
+        return "dev_ccvs";
+    case dev_diode:
+        return "dev_diode";
+    case dev_bjt:
+        return "dev_bjt";
+    case dev_jfet:
+        return "dev_jfet";
+    case dev_mosfet:
+        return "dev_mosfet";
+    case dev_subckt_instance:
+        return "dev_subckt_instance";
+    case dev_switch:
+        return "dev_switch";
+    case dev_tline:
+        return "dev_tline";
+    case dev_other:
+        return "dev_other";
+    case dev_unknown:
+    default:
+        return "dev_unknown";
+    }
+}
+
+DeviceType plain_string_to_device_type(const std::string &s)
+{
+    static const DeviceType all[] = {
+        dev_resistor, dev_capacitor, dev_inductor, dev_mutual_inductor, dev_vsource, dev_isource,
+        dev_vcvs, dev_cccs, dev_vccs, dev_ccvs, dev_diode, dev_bjt, dev_jfet, dev_mosfet,
+        dev_subckt_instance, dev_switch, dev_tline, dev_other
+    };
+    for (DeviceType e : all) {
+        if (device_type_to_plain_string(e) == s)
+            return e;
+    }
+    return dev_unknown;
+}
+
+char device_type_to_spice_letter(DeviceType e)
+{
+    switch (e) {
+    case dev_resistor:
+        return 'R';
+    case dev_capacitor:
+        return 'C';
+    case dev_inductor:
+        return 'L';
+    case dev_mutual_inductor:
+        return 'K';
+    case dev_vsource:
+        return 'V';
+    case dev_isource:
+        return 'I';
+    case dev_vcvs:
+        return 'E';
+    case dev_cccs:
+        return 'F';
+    case dev_vccs:
+        return 'G';
+    case dev_ccvs:
+        return 'H';
+    case dev_diode:
+        return 'D';
+    case dev_bjt:
+        return 'Q';
+    case dev_jfet:
+        return 'J';
+    case dev_mosfet:
+        return 'M';
+    case dev_subckt_instance:
+        return 'X';
+    case dev_switch:
+        return 'S';
+    case dev_tline:
+        return 'T';
+    case dev_other:
+    case dev_unknown:
+    default:
+        return '\0';
+    }
+}
+
+DeviceType spice_letter_to_device_type(char l)
+{
+    switch (std::toupper(static_cast<unsigned char>(l))) {
+    case 'R':
+        return dev_resistor;
+    case 'C':
+        return dev_capacitor;
+    case 'L':
+        return dev_inductor;
+    case 'K':
+        return dev_mutual_inductor;
+    case 'V':
+        return dev_vsource;
+    case 'I':
+        return dev_isource;
+    case 'E':
+        return dev_vcvs;
+    case 'F':
+        return dev_cccs;
+    case 'G':
+        return dev_vccs;
+    case 'H':
+        return dev_ccvs;
+    case 'D':
+        return dev_diode;
+    case 'Q':
+        return dev_bjt;
+    case 'J':
+        return dev_jfet;
+    case 'M':
+        return dev_mosfet;
+    case 'X':
+        return dev_subckt_instance;
+    case 'S':
+        return dev_switch;
+    case 'T':
+        return dev_tline;
+    default:
+        return dev_unknown;
+    }
+}
+
+std::string device_type_to_spectre_primitive(DeviceType e)
+{
+    switch (e) {
+    case dev_resistor:
+        return "resistor";
+    case dev_capacitor:
+        return "capacitor";
+    case dev_inductor:
+        return "inductor";
+    case dev_mutual_inductor:
+        return "mutual_inductor";
+    case dev_vsource:
+        return "vsource";
+    case dev_isource:
+        return "isource";
+    case dev_vcvs:
+        return "vcvs";
+    case dev_cccs:
+        return "cccs";
+    case dev_vccs:
+        return "vccs";
+    case dev_ccvs:
+        return "ccvs";
+    case dev_tline:
+        return "tline";
+    default:
+        return "";
+    }
+}
+
+DeviceType spectre_primitive_to_device_type(const std::string &master)
+{
+    const std::string m = lower(master);
+    if (m == "resistor")
+        return dev_resistor;
+    if (m == "capacitor")
+        return dev_capacitor;
+    if (m == "inductor")
+        return dev_inductor;
+    if (m == "mutual_inductor")
+        return dev_mutual_inductor;
+    if (m == "vsource")
+        return dev_vsource;
+    if (m == "isource")
+        return dev_isource;
+    if (m == "vcvs")
+        return dev_vcvs;
+    if (m == "cccs")
+        return dev_cccs;
+    if (m == "vccs")
+        return dev_vccs;
+    if (m == "ccvs")
+        return dev_ccvs;
+    if (m == "tline")
+        return dev_tline;
+    return dev_unknown;
+}
+
+DeviceType spectre_model_to_device_type(const std::string &model_master)
+{
+    const std::string m = lower(model_master);
+    if (m.empty())
+        return dev_unknown;
+    // Model types that are also primitives (`model rpoly resistor r=1k`).
+    DeviceType primitive = spectre_primitive_to_device_type(m);
+    if (primitive != dev_unknown)
+        return primitive;
+    if ((m == "rdiff") || (m == "phy_res"))
+        return dev_resistor;
+    if ((m == "diode") || (m == "dio500") || (m == "juncap") || starts_with(m, "juncap"))
+        return dev_diode;
+    if (starts_with(m, "bjt") || (m == "vbic") || (m == "hbt") || starts_with(m, "mextram") || (m == "hicum") || starts_with(m, "hicum"))
+        return dev_bjt;
+    if (m == "jfet")
+        return dev_jfet;
+    if (starts_with(m, "bsim") || starts_with(m, "mos") || starts_with(m, "psp") || starts_with(m, "hisim") ||
+        starts_with(m, "b3soi") || (m == "ekv") || (m == "hvmos") || (m == "btasoi") || (m == "misnan") ||
+        (m == "psitft") || starts_with(m, "bsimcmg") || starts_with(m, "bsimsoi"))
+        return dev_mosfet;
+    return dev_unknown;
+}
+
+DeviceType spice_model_to_device_type(const std::string &model_type)
+{
+    const std::string m = lower(model_type);
+    if ((m == "nmos") || (m == "pmos"))
+        return dev_mosfet;
+    if ((m == "npn") || (m == "pnp") || (m == "lpnp"))
+        return dev_bjt;
+    if (m == "d")
+        return dev_diode;
+    if ((m == "njf") || (m == "pjf"))
+        return dev_jfet;
+    if ((m == "r") || (m == "res"))
+        return dev_resistor;
+    if ((m == "c") || (m == "cap"))
+        return dev_capacitor;
+    if ((m == "l") || (m == "ind"))
+        return dev_inductor;
+    if ((m == "sw") || (m == "csw"))
+        return dev_switch;
+    return dev_unknown;
+}
+
+int operator_precedence(Operator e)
+{
+    switch (e) {
+    case op_pow:
+        return 12;
+    case op_mult:
+    case op_div:
+    case op_mod:
+        return 10;
+    case op_plus:
+    case op_minus:
+        return 9;
+    case op_bsl:
+    case op_bsr:
+        return 8;
+    case op_lt:
+    case op_gt:
+    case op_le:
+    case op_ge:
+        return 7;
+    case op_eq:
+    case op_neq:
+        return 6;
+    case op_band:
+        return 5;
+    case op_xor:
+        return 4;
+    case op_bor:
+        return 3;
+    case op_and:
+        return 2;
+    case op_or:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 std::string netlist_type_to_plain_string(NetlistType e)
 {
     if (e == net_spice)
@@ -582,6 +886,8 @@ std::string control_type_to_plain_string(ControlType e)
         return "ctrl_defmac";
     if (e == ctrl_temp)
         return "ctrl_temp";
+    if (e == ctrl_param)
+        return "ctrl_param";
     if (e == ctrl_meas)
         return "ctrl_meas";
     return "ctrl_none";
@@ -609,6 +915,8 @@ ControlType plain_string_to_control_type(const std::string &s)
         return ctrl_defmac;
     if (s == "ctrl_temp")
         return ctrl_temp;
+    if (s == "ctrl_param")
+        return ctrl_param;
     if (s == "ctrl_meas")
         return ctrl_meas;
     return ctrl_none;

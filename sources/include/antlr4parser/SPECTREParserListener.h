@@ -40,6 +40,9 @@ public:
   virtual void enterLang(SPECTREParser::LangContext *ctx) = 0;
   virtual void exitLang(SPECTREParser::LangContext *ctx) = 0;
 
+  virtual void enterLang_statement(SPECTREParser::Lang_statementContext *ctx) = 0;
+  virtual void exitLang_statement(SPECTREParser::Lang_statementContext *ctx) = 0;
+
   virtual void enterLibrary(SPECTREParser::LibraryContext *ctx) = 0;
   virtual void exitLibrary(SPECTREParser::LibraryContext *ctx) = 0;
 
@@ -310,20 +313,20 @@ public:
   virtual void enterComponent_id(SPECTREParser::Component_idContext *ctx) = 0;
   virtual void exitComponent_id(SPECTREParser::Component_idContext *ctx) = 0;
 
+  virtual void enterComponent_connection(SPECTREParser::Component_connectionContext *ctx) = 0;
+  virtual void exitComponent_connection(SPECTREParser::Component_connectionContext *ctx) = 0;
+
+  virtual void enterComponent_term(SPECTREParser::Component_termContext *ctx) = 0;
+  virtual void exitComponent_term(SPECTREParser::Component_termContext *ctx) = 0;
+
   virtual void enterComponent_master(SPECTREParser::Component_masterContext *ctx) = 0;
   virtual void exitComponent_master(SPECTREParser::Component_masterContext *ctx) = 0;
 
   virtual void enterComponent_attribute(SPECTREParser::Component_attributeContext *ctx) = 0;
   virtual void exitComponent_attribute(SPECTREParser::Component_attributeContext *ctx) = 0;
 
-  virtual void enterComponent_value(SPECTREParser::Component_valueContext *ctx) = 0;
-  virtual void exitComponent_value(SPECTREParser::Component_valueContext *ctx) = 0;
-
   virtual void enterComponent_value_list(SPECTREParser::Component_value_listContext *ctx) = 0;
   virtual void exitComponent_value_list(SPECTREParser::Component_value_listContext *ctx) = 0;
-
-  virtual void enterComponent_analysis(SPECTREParser::Component_analysisContext *ctx) = 0;
-  virtual void exitComponent_analysis(SPECTREParser::Component_analysisContext *ctx) = 0;
 
   virtual void enterNode_list(SPECTREParser::Node_listContext *ctx) = 0;
   virtual void exitNode_list(SPECTREParser::Node_listContext *ctx) = 0;
@@ -343,23 +346,26 @@ public:
   virtual void enterNode(SPECTREParser::NodeContext *ctx) = 0;
   virtual void exitNode(SPECTREParser::NodeContext *ctx) = 0;
 
-  virtual void enterExpression(SPECTREParser::ExpressionContext *ctx) = 0;
-  virtual void exitExpression(SPECTREParser::ExpressionContext *ctx) = 0;
+  virtual void enterExprParen(SPECTREParser::ExprParenContext *ctx) = 0;
+  virtual void exitExprParen(SPECTREParser::ExprParenContext *ctx) = 0;
 
-  virtual void enterExpression_unary(SPECTREParser::Expression_unaryContext *ctx) = 0;
-  virtual void exitExpression_unary(SPECTREParser::Expression_unaryContext *ctx) = 0;
+  virtual void enterExprAtom(SPECTREParser::ExprAtomContext *ctx) = 0;
+  virtual void exitExprAtom(SPECTREParser::ExprAtomContext *ctx) = 0;
+
+  virtual void enterExprCall(SPECTREParser::ExprCallContext *ctx) = 0;
+  virtual void exitExprCall(SPECTREParser::ExprCallContext *ctx) = 0;
+
+  virtual void enterExprBinary(SPECTREParser::ExprBinaryContext *ctx) = 0;
+  virtual void exitExprBinary(SPECTREParser::ExprBinaryContext *ctx) = 0;
+
+  virtual void enterExprUnary(SPECTREParser::ExprUnaryContext *ctx) = 0;
+  virtual void exitExprUnary(SPECTREParser::ExprUnaryContext *ctx) = 0;
+
+  virtual void enterExprTernary(SPECTREParser::ExprTernaryContext *ctx) = 0;
+  virtual void exitExprTernary(SPECTREParser::ExprTernaryContext *ctx) = 0;
 
   virtual void enterExpression_function_call(SPECTREParser::Expression_function_callContext *ctx) = 0;
   virtual void exitExpression_function_call(SPECTREParser::Expression_function_callContext *ctx) = 0;
-
-  virtual void enterExpression_pair(SPECTREParser::Expression_pairContext *ctx) = 0;
-  virtual void exitExpression_pair(SPECTREParser::Expression_pairContext *ctx) = 0;
-
-  virtual void enterExpression_scope(SPECTREParser::Expression_scopeContext *ctx) = 0;
-  virtual void exitExpression_scope(SPECTREParser::Expression_scopeContext *ctx) = 0;
-
-  virtual void enterExpression_operator(SPECTREParser::Expression_operatorContext *ctx) = 0;
-  virtual void exitExpression_operator(SPECTREParser::Expression_operatorContext *ctx) = 0;
 
   virtual void enterExpression_atom(SPECTREParser::Expression_atomContext *ctx) = 0;
   virtual void exitExpression_atom(SPECTREParser::Expression_atomContext *ctx) = 0;

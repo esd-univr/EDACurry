@@ -5,19 +5,59 @@
 ///  copy at http://opensource.org/licenses/MIT)
 
 #include "edacurry/backend/ngspice_backend.hpp"
+#include "edacurry/backend/spectre_backend.hpp"
+#include "edacurry/backend/translation.hpp"
 #include "edacurry/classes.hpp"
+#include "edacurry/utility/utility.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <initializer_list>
 #include <iostream>
+#include <map>
+#include <sstream>
 #include <unordered_set>
 
 namespace edacurry::backend {
+
+namespace tr = translation;
+
 NgspiceBackend::NgspiceBackend()
     : ss(4, ' ')
 {
     // Nothing to do.
 }
 
+void NgspiceBackend::warn(const std::string &message)
+{
+    warnings.push_back(message);
+    std::cerr << message << std::endl;
+}
+
+void NgspiceBackend::writeValue(const std::shared_ptr<structure::Value> &value)
+{
+    if (!value)
+        return;
+    const bool braces = tr::is_compound_value(value);
+    if (braces)
+        ss << '{';
+    value->accept(this);
+    if (braces)
+        ss << '}';
+}
+
+void NgspiceBackend::writeComment(const std::shared_ptr<structure::Object> &object, const std::string &reason)
+{
+    // Keep the original statement, so that nothing disappears without a trace.
+    std::string text = write_spectre(object);
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        if (!line.empty())
+            ss << "* [edacurry] not translated (" << reason << "): " << line << '\n';
+    }
+    warn("[NgspiceBackend] " + reason + ": " + utility::trim(text, " \n"));
+}
 
 int NgspiceBackend::visitCircuit(const std::shared_ptr<structure::Circuit> &e)
 {
@@ -29,12 +69,22 @@ int NgspiceBackend::visitCircuit(const std::shared_ptr<structure::Circuit> &e)
     }
 
     if (e->nodes) {
-        ss << ".global";
+        // Ground is global in every SPICE dialect; Spectre lists it in `global 0`.
+        const bool from_spectre = (e->getNetlistType() == net_spectre);
+        std::vector<std::shared_ptr<structure::Node>> globals;
         for (const auto &node : e->nodes) {
-            ss << ' ';
-            node->accept(this);
+            if (from_spectre && (node->getName() == "0"))
+                continue;
+            globals.push_back(node);
         }
-        ss << '\n';
+        if (!globals.empty()) {
+            ss << ".global";
+            for (const auto &node : globals) {
+                ss << ' ';
+                node->accept(this);
+            }
+            ss << '\n';
+        }
     }
 
     if (e->parameters) {
@@ -57,6 +107,9 @@ int NgspiceBackend::visitCircuit(const std::shared_ptr<structure::Circuit> &e)
 
 int NgspiceBackend::visitAnalysis(const std::shared_ptr<structure::Analysis> &e)
 {
+    // An analysis read from Spectre carries its type (tran, dc, ac, ...).
+    if (!e->getType().empty())
+        return writeSpectreAnalysis(e);
     // The frontend names an analysis after the directive it came from, followed by
     // an underscore and the variant it matched: `ac_parameter_driven` came from
     // `.ac`, `dc_temperature_analysis` from `.dc`. So everything up to the first
@@ -74,8 +127,63 @@ int NgspiceBackend::visitAnalysis(const std::shared_ptr<structure::Analysis> &e)
     return 0;
 }
 
-int NgspiceBackend::visitComponent(const std::shared_ptr<structure::Component> &e) {
+int NgspiceBackend::writeSpectreAnalysis(const std::shared_ptr<structure::Analysis> &e)
+{
+    std::map<std::string, std::shared_ptr<structure::Value>> named;
+    for (const auto &parameter : e->parameters) {
+        if (!tr::is_positional(parameter))
+            named[tr::parameter_name(parameter)] = parameter->getRight();
+    }
+    const std::string type = utility::to_lower(e->getType());
+    if (type == "tran") {
+        if (!named.count("stop")) {
+            writeComment(e, "transient analysis without stop time");
+            return 0;
+        }
+        ss << ".tran ";
+        if (named.count("step")) {
+            writeValue(named["step"]);
+        } else {
+            // Spectre needs no print step; ngspice does: one thousandth of the run.
+            ss << '{';
+            named["stop"]->accept(this);
+            ss << "/1000}";
+            warn("[NgspiceBackend] transient analysis `" + e->getName() + "` has no step: written with stop/1000 as print step");
+        }
+        ss << ' ';
+        writeValue(named["stop"]);
+        if (named.count("start")) {
+            ss << ' ';
+            writeValue(named["start"]);
+        }
+        ss << '\n';
+        return 0;
+    }
+    if ((type == "dc") && !named.count("param") && !named.count("dev") && !named.count("start")) {
+        ss << ".op\n";
+        return 0;
+    }
+    if ((type == "ac") && named.count("start") && named.count("stop")) {
+        const char *kinds[] = { "dec", "lin", "oct" };
+        for (const char *kind : kinds) {
+            if (named.count(kind)) {
+                ss << ".ac " << kind << ' ';
+                writeValue(named[kind]);
+                ss << ' ';
+                writeValue(named["start"]);
+                ss << ' ';
+                writeValue(named["stop"]);
+                ss << '\n';
+                return 0;
+            }
+        }
+    }
+    writeComment(e, "Spectre analysis without an ngspice equivalent");
+    return 0;
+}
 
+int NgspiceBackend::writeComponentAsIs(const std::shared_ptr<structure::Component> &e)
+{
     std::string passive_component_type;
 
     const std::string &comp_name = e->getName();
@@ -105,12 +213,193 @@ int NgspiceBackend::visitComponent(const std::shared_ptr<structure::Component> &
     if (e->parameters) {
         for (const auto &parameter : e->parameters) {
             ss << ' ';
-            //parameter->accept(this);
             visitParameter(parameter, passive_component_type);
         }
     }
     ss << '\n';
     return 0;
+}
+
+int NgspiceBackend::visitComponent(const std::shared_ptr<structure::Component> &e) {
+    const DeviceType type   = e->getDeviceType();
+    const bool from_spectre = (tr::netlist_type_of(e) == net_spectre);
+    // A component read from a SPICE dialect, or built without a device type (e.g. by
+    // a script), is written as it is: SPICE in, SPICE out, as before translation existed.
+    if (!from_spectre || (type == dev_unknown))
+        return writeComponentAsIs(e);
+    if (type == dev_other) {
+        // A device of a `simulator lang=spice` block keeps its SPICE syntax.
+        if (!tr::has_only_named_parameters(e))
+            return writeComponentAsIs(e);
+        writeComment(e, "Spectre device without an ngspice counterpart");
+        return 0;
+    }
+
+    const std::string name = tr::spice_name(e->getName(), type);
+    if (name != e->getName())
+        renames.emplace_back(e->getName(), name);
+    ss << name;
+    for (const auto &node : e->nodes) {
+        ss << ' ';
+        node->accept(this);
+    }
+
+    if (((type == dev_vsource) || (type == dev_isource)) && tr::has_spectre_source_syntax(e)) {
+        writeSpectreSource(e);
+        ss << '\n';
+        return 0;
+    }
+    if (((type == dev_vcvs) || (type == dev_vccs) || (type == dev_cccs) || (type == dev_ccvs) || (type == dev_mutual_inductor)) &&
+        tr::has_only_named_parameters(e)) {
+        writeSpectreControlled(e, type);
+        ss << '\n';
+        return 0;
+    }
+    if (from_spectre && !e->getMaster().empty() && ((type == dev_diode) || (type == dev_bjt) || (type == dev_jfet) || (type == dev_mosfet)) &&
+        (spectre_model_to_device_type(e->getMaster()) == type)) {
+        warn("[NgspiceBackend] instance `" + e->getName() + "` uses the Spectre primitive `" + e->getMaster() +
+             "` without a model: ngspice needs a .model card");
+    }
+
+    if (!e->getMaster().empty())
+        ss << ' ' << e->getMaster();
+
+    std::string passive_component_type;
+    if (type == dev_resistor)
+        passive_component_type = "R";
+    else if (type == dev_capacitor)
+        passive_component_type = "C";
+    else if (type == dev_inductor)
+        passive_component_type = "L";
+
+    brace_identifiers = from_spectre;
+    for (const auto &parameter : e->parameters) {
+        ss << ' ';
+        visitParameter(parameter, passive_component_type);
+    }
+    brace_identifiers = false;
+    ss << '\n';
+    return 0;
+}
+
+void NgspiceBackend::writeSpectreSource(const std::shared_ptr<structure::Component> &e)
+{
+    std::map<std::string, std::shared_ptr<structure::Value>> named;
+    for (const auto &parameter : e->parameters) {
+        if (!tr::is_positional(parameter))
+            named[tr::parameter_name(parameter)] = parameter->getRight();
+    }
+    std::string type = "dc";
+    if (named.count("type")) {
+        auto identifier = std::dynamic_pointer_cast<structure::Identifier>(named["type"]);
+        type = identifier ? utility::to_lower(identifier->getName()) : std::string();
+    }
+    if (named.count("dc")) {
+        ss << " DC ";
+        writeValue(named["dc"]);
+    }
+    if (named.count("mag")) {
+        ss << " AC ";
+        writeValue(named["mag"]);
+        if (named.count("phase")) {
+            ss << ' ';
+            writeValue(named["phase"]);
+        }
+    }
+    // Writes the arguments of a SPICE source function, up to the last one given.
+    auto function = [&](const char *spice, std::initializer_list<const char *> arguments) {
+        std::vector<const char *> list(arguments);
+        size_t last = 0;
+        for (size_t i = 0; i < list.size(); ++i) {
+            if (named.count(list[i]))
+                last = i + 1;
+        }
+        ss << ' ' << spice << '(';
+        for (size_t i = 0; i < last; ++i) {
+            if (i > 0)
+                ss << ' ';
+            if (named.count(list[i])) {
+                writeValue(named[list[i]]);
+            } else {
+                ss << '0';
+                warn(std::string("[NgspiceBackend] source `") + e->getName() + "`: `" + list[i] + "` not given, written as 0");
+            }
+        }
+        ss << ')';
+    };
+    if (type == "pulse") {
+        function("PULSE", { "val0", "val1", "delay", "rise", "fall", "width", "period" });
+    } else if (type == "sine") {
+        function("SIN", { "sinedc", "ampl", "freq", "delay", "damp", "sinephase" });
+    } else if (type == "exp") {
+        function("EXP", { "val0", "val1", "td1", "tau1", "td2", "tau2" });
+    } else if (type == "pwl") {
+        auto wave = named.count("wave") ? std::dynamic_pointer_cast<structure::ValueList>(named["wave"]) : nullptr;
+        if (wave) {
+            ss << " PWL(";
+            for (size_t i = 0; i < wave->values.size(); ++i) {
+                if (i > 0)
+                    ss << ' ';
+                writeValue(wave->values[i]);
+            }
+            ss << ')';
+        } else {
+            warn("[NgspiceBackend] source `" + e->getName() + "`: pwl without an inline `wave` list is not translated");
+        }
+    } else if (type != "dc") {
+        warn("[NgspiceBackend] source `" + e->getName() + "`: Spectre waveform `" + type + "` is not translated, only its DC and AC values are");
+    }
+}
+
+void NgspiceBackend::writeSpectreControlled(const std::shared_ptr<structure::Component> &e, DeviceType type)
+{
+    std::map<std::string, std::shared_ptr<structure::Value>> named;
+    for (const auto &parameter : e->parameters) {
+        if (!tr::is_positional(parameter))
+            named[tr::parameter_name(parameter)] = parameter->getRight();
+    }
+    // The controlling source of a cccs/ccvs, or the inductors of a mutual inductor,
+    // are instances: written with their SPICE names.
+    auto instance = [&](const char *key, DeviceType instance_type) {
+        auto identifier = named.count(key) ? std::dynamic_pointer_cast<structure::Identifier>(named[key]) : nullptr;
+        if (identifier)
+            ss << ' ' << tr::spice_name(identifier->getName(), instance_type);
+        else
+            warn(std::string("[NgspiceBackend] `") + e->getName() + "`: `" + key + "` missing");
+    };
+    auto value = [&](std::initializer_list<const char *> keys) {
+        for (const char *key : keys) {
+            if (named.count(key)) {
+                ss << ' ';
+                writeValue(named[key]);
+                return;
+            }
+        }
+        warn("[NgspiceBackend] `" + e->getName() + "`: gain missing");
+    };
+    switch (type) {
+    case dev_vcvs:
+        value({ "gain" });
+        break;
+    case dev_vccs:
+        value({ "gm" });
+        break;
+    case dev_cccs:
+        instance("probe", dev_vsource);
+        value({ "gain" });
+        break;
+    case dev_ccvs:
+        instance("probe", dev_vsource);
+        value({ "rm" });
+        break;
+    case dev_mutual_inductor:
+        instance("ind1", dev_inductor);
+        instance("ind2", dev_inductor);
+        value({ "coupling", "k" });
+        break;
+    default:
+        break;
+    }
 }
 
 int NgspiceBackend::visitControlScope(const std::shared_ptr<structure::ControlScope> &e) {
@@ -143,12 +432,61 @@ bool is_eldo_only(const std::string &param) {
     return eldo_only.find(param) != eldo_only.end();
 }
 
+int NgspiceBackend::writeSpectreOptions(const std::shared_ptr<structure::Control> &e)
+{
+    // Spectre and ngspice share few option names: translate those, report the others.
+    static const std::map<std::string, std::string> names = {
+        { "reltol", "reltol" }, { "vabstol", "vntol" }, { "iabstol", "abstol" }, { "gmin", "gmin" },
+        { "temp", "temp" }, { "tnom", "tnom" }, { "scale", "scale" }
+    };
+    std::vector<std::shared_ptr<structure::Parameter>> translated;
+    for (const auto &parameter : e->parameters) {
+        const std::string name = tr::parameter_name(parameter);
+        if (names.count(name) && parameter->getRight()) {
+            translated.push_back(parameter);
+        } else {
+            warn("[NgspiceBackend] Spectre option `" + (name.empty() ? std::string("?") : name) + "` has no ngspice counterpart: dropped");
+        }
+    }
+    if (translated.empty())
+        return 0;
+    ss << ".option";
+    for (const auto &parameter : translated) {
+        ss << ' ' << names.at(tr::parameter_name(parameter)) << '=';
+        writeValue(parameter->getRight());
+    }
+    ss << '\n';
+    return 0;
+}
+
 int NgspiceBackend::visitControl(const std::shared_ptr<structure::Control> &e) {
+
+    // A Spectre `options` statement always has a name; a nameless one is an Eldo
+    // `.option` of a `simulator lang=spice` block, written as it is.
+    if ((e->getControlType() == ctrl_option) && !e->getName().empty() && (tr::netlist_type_of(e) == net_spectre))
+        return writeSpectreOptions(e);
+    if ((e->getControlType() == ctrl_none) && (tr::netlist_type_of(e) == net_spectre)) {
+        writeComment(e, "Spectre statement without an ngspice equivalent");
+        return 0;
+    }
 
     std::string control;
     std::string warning_message;
 
     if (e->getControlType() == ctrl_option) {
+        // When every option is Eldo-only, visitParameter() drops them all: write no
+        // `.option` line rather than an empty one.
+        bool kept = false;
+        for (const auto &parameter : e->parameters) {
+            auto identifier = std::dynamic_pointer_cast<const structure::Identifier>(parameter->getLeft());
+            if (!identifier || !is_eldo_only(utility::to_lower(identifier->getName())))
+                kept = true;
+        }
+        if (!kept && !e->parameters.empty()) {
+            for (const auto &parameter : e->parameters)
+                visitParameter(parameter); // records the warning of each option
+            return 0;
+        }
         control = ".option";
     } else if (e->getControlType() == ctrl_save) {
         control = ".save";
@@ -166,6 +504,8 @@ int NgspiceBackend::visitControl(const std::shared_ptr<structure::Control> &e) {
         control = ".temp";
     } else if (e->getControlType() == ctrl_meas) {
         control = ".meas";
+    } else if (e->getControlType() == ctrl_param) {
+        control = ".param";
     }
 
     ss << control;
@@ -186,21 +526,55 @@ int NgspiceBackend::visitExpressionUnary(const std::shared_ptr<structure::Expres
 {
     ss << operator_to_string(e->getOperator());
     if (e->getValue()) {
+        // -(a + b) must keep its parentheses.
+        const bool parentheses = (std::dynamic_pointer_cast<const structure::Expression>(e->getValue()) != nullptr);
+        if (parentheses)
+            ss << '(';
         e->getValue()->accept(this);
+        if (parentheses)
+            ss << ')';
     }
     return 0;
 }
 
 int NgspiceBackend::visitExpression(const std::shared_ptr<structure::Expression> &e)
 {
+    const Operator op = e->getOperator();
+    if (op == op_pow) {
+        // `POW` is not an ngspice operator: use the function.
+        ss << "pow(";
+        if (e->getFirst())
+            e->getFirst()->accept(this);
+        ss << ", ";
+        if (e->getSecond())
+            e->getSecond()->accept(this);
+        ss << ')';
+        return 0;
+    }
     if (e->getFirst()) {
+        const bool parentheses = tr::needs_parentheses(e->getFirst(), op, false);
+        if (parentheses)
+            ss << '(';
         e->getFirst()->accept(this);
+        if (parentheses)
+            ss << ')';
         ss << ' ';
     }
-    ss << operator_to_string(e->getOperator());
+    if (op == op_mod) {
+        ss << '%';
+    } else {
+        if (op == op_xor)
+            warn("[NgspiceBackend] ngspice has no exclusive-or operator");
+        ss << operator_to_string(op);
+    }
     if (e->getSecond()) {
         ss << ' ';
+        const bool parentheses = tr::needs_parentheses(e->getSecond(), op, true);
+        if (parentheses)
+            ss << '(';
         e->getSecond()->accept(this);
+        if (parentheses)
+            ss << ')';
     }
     return 0;
 }
@@ -227,23 +601,94 @@ int NgspiceBackend::visitIdentifier(const std::shared_ptr<structure::Identifier>
     return 0;
 }
 
+// Includes and libraries are part of the netlist: the base visitor wrote nothing
+// for them, so the lines vanished from the output.
 int NgspiceBackend::visitInclude(const std::shared_ptr<structure::Include> &e)
 {
-    return features::BaseVisitor::visitInclude(e);
+    if ((e->getIncludeType() != inc_standard) && (e->getIncludeType() != inc_none)) {
+        ss << "* [edacurry] not written: include of type " << include_type_to_plain_string(e->getIncludeType()) << " " << e->getPath() << "\n";
+        warn("[NgspiceBackend] include of type " + include_type_to_plain_string(e->getIncludeType()) + " not written: " + e->getPath());
+        return 0;
+    }
+    if (tr::netlist_type_of(e) == net_spectre)
+        warn("[NgspiceBackend] `" + e->getPath() + "` is included by a Spectre netlist: it is probably in Spectre syntax");
+    ss << ".include " << e->getPath() << "\n";
+    return 0;
 }
 
 int NgspiceBackend::visitLibraryDef(const std::shared_ptr<structure::LibraryDef> &e)
 {
-    return features::BaseVisitor::visitLibraryDef(e);
+    ss << ".lib " << e->getName() << '\n';
+    ss << ind_increase;
+    for (const auto &entry : e->content)
+        entry->accept(this);
+    ss << ind_decrease;
+    ss << ".endl " << e->getName() << '\n';
+    return 0;
 }
 
 int NgspiceBackend::visitLibrary(const std::shared_ptr<structure::Library> &e)
 {
-    return features::BaseVisitor::visitLibrary(e);
+    ss << ".lib " << e->getPath();
+    if (!e->getName().empty())
+        ss << ' ' << e->getName();
+    ss << '\n';
+    return 0;
+}
+
+int NgspiceBackend::writeSpectreModel(const std::shared_ptr<structure::Model> &e)
+{
+    const std::string master = utility::to_lower(e->getMaster());
+    const DeviceType device  = spectre_model_to_device_type(master);
+    std::string polarity;
+    std::vector<std::shared_ptr<structure::Parameter>> parameters;
+    for (const auto &parameter : e->parameters) {
+        if (tr::parameter_name(parameter) == "type") {
+            auto identifier = std::dynamic_pointer_cast<structure::Identifier>(parameter->getRight());
+            polarity        = identifier ? utility::to_lower(identifier->getName()) : std::string();
+        } else {
+            parameters.push_back(parameter);
+        }
+    }
+    std::string spice_type, level;
+    if (device == dev_mosfet) {
+        spice_type = (polarity == "p") ? "PMOS" : "NMOS";
+        if ((master == "bsim3v3") || (master == "bsim3"))
+            level = "49";
+        else if (master == "bsim4")
+            level = "54";
+        else if ((master == "mos1") || (master == "mos2") || (master == "mos3"))
+            level = master.substr(3);
+    } else if (device == dev_diode) {
+        spice_type = "D";
+    } else if (device == dev_bjt) {
+        spice_type = (polarity == "pnp") ? "PNP" : "NPN";
+    } else if (device == dev_jfet) {
+        spice_type = (polarity == "p") ? "PJF" : "NJF";
+    } else if (device == dev_resistor) {
+        spice_type = "R";
+    } else if (device == dev_capacitor) {
+        spice_type = "C";
+    }
+    if (spice_type.empty() || ((device == dev_mosfet) && level.empty())) {
+        writeComment(e, "Spectre model type without an ngspice mapping");
+        return 0;
+    }
+    ss << ".MODEL " << e->getName() << " " << spice_type << "(";
+    if (!level.empty())
+        ss << " level=" << level;
+    for (const auto &parameter : parameters) {
+        ss << ' ';
+        parameter->accept(this);
+    }
+    ss << ")\n";
+    return 0;
 }
 
 int NgspiceBackend::visitModel(const std::shared_ptr<structure::Model> &e)
 {
+    if ((tr::netlist_type_of(e) == net_spectre) && !tr::is_spice_model_type(e->getMaster()))
+        return writeSpectreModel(e);
     // .MODEL pfet PMOS ( LEVEL = 8
     ss << ".MODEL " << e->getName() << " " << e->getMaster() << "(";
     for (const auto &parameter : e->parameters) {
@@ -263,7 +708,7 @@ int NgspiceBackend::visitNode(const std::shared_ptr<structure::Node> &e)
 int NgspiceBackend::visitUnsigned(const std::shared_ptr<structure::Number<unsigned>> &e)
 {
     ss << e->getValue();
-    if (!e->getUnit().empty())
+    if (!e->getUnit().empty() && !tr::unit_is_ngspice_scale(e->getUnit()))
         ss << e->getUnit();
     return 0;
 }
@@ -271,17 +716,22 @@ int NgspiceBackend::visitUnsigned(const std::shared_ptr<structure::Number<unsign
 int NgspiceBackend::visitInt(const std::shared_ptr<structure::Number<int>> &e)
 {
     ss << e->getValue();
-    if (!e->getUnit().empty())
+    if (!e->getUnit().empty() && !tr::unit_is_ngspice_scale(e->getUnit()))
         ss << e->getUnit();
     return 0;
 }
 
 int NgspiceBackend::visitDouble(const std::shared_ptr<structure::Number<double>> &e)
 {
-    ss << e->getValue();
-    if (!e->getUnit().empty())
+    ss << utility::format_double(e->getValue());
+    if (!e->getUnit().empty() && !tr::unit_is_ngspice_scale(e->getUnit()))
         ss << e->getUnit();
     return 0;
+}
+
+int NgspiceBackend::visitParameter(const std::shared_ptr<structure::Parameter> &e)
+{
+    return visitParameter(e, std::string());
 }
 
 int NgspiceBackend::visitParameter(const std::shared_ptr<structure::Parameter> &e, std::string passive_component_type)
@@ -344,10 +794,14 @@ int NgspiceBackend::visitParameter(const std::shared_ptr<structure::Parameter> &
             }
             if (!left_ignored && e->getLeft() && !e->getHideName())
                 ss << '=';
-            if (e->getType() == param_arithmetic)
+            // An expression is one token for ngspice only inside braces, and so is a
+            // parameter name used as value in a netlist read from Spectre.
+            const bool braces = (e->getType() == param_arithmetic) || tr::is_compound_value(e->getRight()) ||
+                                (brace_identifiers && ident);
+            if (braces)
                 ss << '{';
             e->getRight()->accept(this);
-            if (e->getType() == param_arithmetic)
+            if (braces)
                 ss << '}';
         }
     } else if (e->getType() == param_tabular) {
@@ -375,8 +829,20 @@ int NgspiceBackend::visitParameter(const std::shared_ptr<structure::Parameter> &
         }
         ss << "(";
         auto table = std::dynamic_pointer_cast<const structure::ValueList>(e->getRight());
+        // ngspice does not read a parameter name as the first value of a source function
+        // (`PULSE(vdd 0 ...)` leaves the circuit unparsed): it is written in braces.
+        auto function = std::dynamic_pointer_cast<const structure::Identifier>(e->getLeft());
+        static const std::unordered_set<std::string> source_functions = { "pulse", "sin", "exp", "sffm", "am", "pwl" };
+        const bool source_function = function && source_functions.count(utility::to_lower(function->getName()));
         for (size_t i = 0; table && (i < table->values.size()); ++i) {
+            auto name = std::dynamic_pointer_cast<const structure::Identifier>(table->values[i]);
+            const bool brace = source_function && (i == 0) && name && !name->getName().empty() &&
+                               (std::isalpha(static_cast<unsigned char>(name->getName()[0])) || (name->getName()[0] == '_'));
+            if (brace)
+                ss << '{';
             table->values[i]->accept(this);
+            if (brace)
+                ss << '}';
             if (i < (table->values.size() - 1))
                 ss << ' ';
         }
@@ -464,7 +930,9 @@ int NgspiceBackend::visitValuePair(const std::shared_ptr<structure::ValuePair> &
 
 int NgspiceBackend::visitValueList(const std::shared_ptr<structure::ValueList> &e)
 {
-    ss << delimiter_type_open_char(e->getDelimiterType());
+    // An Eldo expression between apexes ('2*wn') is an expression in braces for ngspice.
+    const DelimiterType delimiter = (e->getDelimiterType() == dlm_apex) ? dlm_curly : e->getDelimiterType();
+    ss << delimiter_type_open_char(delimiter);
     if (e->values) {
         size_t size = e->values.size(), i = 0;
         for (const auto &value : e->values) {
@@ -473,7 +941,7 @@ int NgspiceBackend::visitValueList(const std::shared_ptr<structure::ValueList> &
                 ss << ", ";
         }
     }
-    ss << delimiter_type_close_char(e->getDelimiterType());
+    ss << delimiter_type_close_char(delimiter);
     return 0;
 }
 

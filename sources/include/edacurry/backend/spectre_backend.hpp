@@ -8,12 +8,23 @@
 #pragma once
 
 #include "edacurry/features/visitable_object.hpp"
+#include "edacurry/enums.hpp"
+#include "edacurry/structure/value.hpp"
 #include "indented_stream.hpp"
+
+#include <string>
+#include <vector>
 
 namespace edacurry::backend
 {
 
-/// @brief Backend for generating Spectre netlists.
+/// @brief Backend for generating Spectre netlists, whatever dialect the tree was read from.
+/// @details A tree read from Eldo/HSPICE is written as native Spectre where Spectre has
+/// the same construct: `simulator lang=spectre insensitive=yes` (SPICE names are
+/// case-insensitive), instances as `name (nodes) master param=value` with positional
+/// values named (`r=`, `c=`, `area=`), sources and controlled sources translated. SPICE
+/// model cards, analyses, options, includes and devices without a Spectre counterpart
+/// are written in `simulator lang=spice` blocks, which Spectre reads as SPICE.
 class SpectreBackend : public features::BaseVisitor
 {
 public:
@@ -47,9 +58,32 @@ inline auto str() const
     return ss.str();
 }
 
+/// @brief Warnings about what could not be written as native Spectre.
+std::vector<std::string> getWarnings() const
+{
+    return warnings;
+}
+
 private:
     /// @brief Stream serializer for generating the Spectre netlist.
     IndentedStream ss;
+    /// @brief Warnings about what could not be written as native Spectre.
+    std::vector<std::string> warnings;
+    /// @brief The statement that switches back to Spectre after a SPICE block.
+    std::string spectre_lang = "simulator lang=spectre\n";
+
+    void warn(const std::string &message);
+    bool fromSpice(const std::shared_ptr<structure::Object> &object) const;
+    DeviceType deviceType(const std::shared_ptr<structure::Component> &component) const;
+    bool translatable(const std::shared_ptr<structure::Component> &component, DeviceType type) const;
+    bool needsSpiceBlock(const std::shared_ptr<structure::Object> &object) const;
+    template <typename List>
+    void writeContent(const List &content);
+    void writeSpice(const std::shared_ptr<structure::Object> &object);
+    void writeSpiceWrapped(const std::shared_ptr<structure::Object> &object);
+    void writeValue(const std::shared_ptr<structure::Value> &value);
+    void writeNamed(const std::string &name, const std::shared_ptr<structure::Value> &value);
+    int writeSpiceComponent(const std::shared_ptr<structure::Component> &e, DeviceType type);
 };
 
 /// @brief Generates a Spectre netlist from the given object.

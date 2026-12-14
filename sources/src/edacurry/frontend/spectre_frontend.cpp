@@ -7,6 +7,7 @@
 
 #include <iostream>
 #include "edacurry/frontend/spectre_frontend.hpp"
+#include "edacurry/frontend/eldo_frontend.hpp"
 #include "edacurry/utility/logging.hpp"
 #include "edacurry/utility/utility.hpp"
 #include "edacurry/classes.hpp"
@@ -17,6 +18,9 @@
 #include <vector>
 #include <fstream>
 #include <map>
+#include <set>
+#include <sstream>
+#include <stdexcept>
 #include <unistd.h>
 
 #include "antlr4parser/SPECTREParser.h"
@@ -25,7 +29,12 @@
 using antlrcpp::Any;
 using namespace std;
 
+// Define EDACURRY_SPECTRE_TRACE to follow the visit on the standard error.
+#ifdef EDACURRY_SPECTRE_TRACE
 #define TRACE_VISIT(name) std::cerr << "[TRACE] Visiting " << name << " : " << (ctx ? ctx->getText().substr(0, 50) : "null") << std::endl;
+#else
+#define TRACE_VISIT(name)
+#endif
 
 // Helper macro for analysis visitors that support "type type" pattern (e.g., "tran tran", "dc dc")
 // TOKEN_METHOD is the method to get the token list (e.g., TRAN, DC, SP)
@@ -64,6 +73,9 @@ std::string to_string(SPECTREParser::FilepathContext *ctx)
 }
 
 /// @brief Parses a terminal node representing a number with an optional SI unit suffix.
+/// @details Spectre scale factors: T G M(ega) K k, % c (centi) m(illi) u n p f a.
+/// `M` is mega and `m` is milli, as in Spectre; `meg` (any case) is accepted as mega.
+/// Letters after the scale factor are ignored, as Spectre does with units.
 std::shared_ptr<structure::Value> to_number(antlr4::tree::TerminalNode *ctx, Factory &factory)
 {
     if (!ctx) return nullptr;
@@ -73,29 +85,33 @@ std::shared_ptr<structure::Value> to_number(antlr4::tree::TerminalNode *ctx, Fac
     try {
         size_t processed_chars = 0;
         double value = std::stod(s, &processed_chars);
-        
+
         if (processed_chars < s.length()) {
-            std::string suffix = s.substr(processed_chars);
-            if (utility::to_lower(suffix) == "meg") {
-                value *= 1e6;
+            const std::string suffix = s.substr(processed_chars);
+            int exponent             = 0;
+            if (utility::to_lower(suffix.substr(0, 3)) == "meg") {
+                exponent = 6;
             } else if (!suffix.empty()) {
-                char prefix = suffix[0];
-                if (prefix == 'm') {
-                    value *= 1e-3;
-                } else if (prefix == 'M') {
-                    value *= 1e6;
-                } else {
-                    switch (std::toupper(prefix)) {
-                        case 'T': value *= 1e12; break;
-                        case 'G': value *= 1e9; break;
-                        case 'K': value *= 1e3; break;
-                        case 'U': value *= 1e-6; break;
-                        case 'N': value *= 1e-9; break;
-                        case 'P': value *= 1e-12; break;
-                        case 'F': value *= 1e-15; break;
-                    }
+                switch (suffix[0]) {
+                    case 'T': case 't': exponent = 12; break;
+                    case 'G': case 'g': exponent = 9; break;
+                    case 'M': exponent = 6; break;
+                    case 'K': case 'k': exponent = 3; break;
+                    case '%': exponent = -2; break;
+                    case 'c': exponent = -2; break;
+                    case 'm': exponent = -3; break;
+                    case 'U': case 'u': exponent = -6; break;
+                    case 'N': case 'n': exponent = -9; break;
+                    case 'P': case 'p': exponent = -12; break;
+                    case 'F': case 'f': exponent = -15; break;
+                    case 'a': exponent = -18; break;
+                    default: break;
                 }
             }
+            // The factor goes into the decimal exponent, so the value is rounded once
+            // (see utility::scale_decimal).
+            if (exponent != 0)
+                value = utility::scale_decimal(s.substr(0, processed_chars), exponent);
         }
         return factory.number<double>(value);
     } catch (...) {
@@ -115,7 +131,8 @@ Operator to_operator_internal(const std::string &op_str)
         { ">=", Operator::op_ge }, { "&&", Operator::op_and },
         { "||", Operator::op_or }, { "!", Operator::op_not },
         { "&", Operator::op_band }, { "|", Operator::op_bor },
-        { "^", Operator::op_xor }, { "<<", Operator::op_bsl }, 
+        { "^", Operator::op_xor }, { "^^", Operator::op_xor },
+        { "**", Operator::op_pow }, { "<<", Operator::op_bsl },
         { ">>", Operator::op_bsr }
     };
     auto it = op_map.find(op_str);
@@ -127,18 +144,6 @@ Operator to_operator_internal(const std::string &op_str)
     if (lower_op == "or") return Operator::op_or;
     if (lower_op == "not") return Operator::op_not;
     throw std::runtime_error("Unknown operator: " + op_str);
-}
-
-/// @brief Converts a binary operator context to an Operator enum.
-Operator to_operator(SPECTREParser::Expression_operatorContext *ctx)
-{
-    return to_operator_internal(ctx->getText());
-}
-
-/// @brief Converts a unary operator context to an Operator enum.
-Operator to_operator(SPECTREParser::Expression_unaryContext *ctx)
-{
-    return to_operator_internal(ctx->children[0]->getText());
 }
 
 SPECTREFrontend::SPECTREFrontend(antlr4::CommonTokenStream &_tokens)
@@ -178,12 +183,11 @@ Any SPECTREFrontend::visitAhdl_include(SPECTREParser::Ahdl_includeContext *ctx) 
 
 /// === Language ===
 Any SPECTREFrontend::visitLang(SPECTREParser::LangContext *ctx) {
-    if (!ctx->ID()) {
-        // Gracefully skip or handle "simulator lang=..." if the grammar didn't match
-        return visitChildren(ctx);
-    }
-    // Otherwise proceed as before
-    return this->advance_visit(ctx, _factory.control(ctx->ID()->getText(), ControlType::ctrl_none));
+    // `simulator lang=...` selects how the following lines are read; parse_spectre()
+    // routes the SPICE blocks to the Eldo frontend, so here only `insensitive` matters.
+    if (ctx->INSENSITIVE() && ctx->ID())
+        _insensitive = (utility::to_lower(ctx->ID()->getText()) == "yes");
+    return Any();
 }
 
 /// === Library ===
@@ -200,8 +204,11 @@ Any SPECTREFrontend::visitLibrary_footer(SPECTREParser::Library_footerContext *c
 
 /// === Subcircuit ===
 Any SPECTREFrontend::visitSubckt(SPECTREParser::SubcktContext *ctx) {
+    // A subcircuit is a Subckt, as for the Eldo frontend: the tools and the backends
+    // look for Subckt objects (a Circuit titled "subckt" was printed by the SPICE
+    // backends as a `.global` line followed by the body, without `.subckt`/`.ends`).
     std::string name = ctx->subckt_header()->ID()->getText();
-    return this->advance_visit(ctx, _factory.circuit(name, "subckt"));
+    return this->advance_visit(ctx, _factory.subckt(name));
 }
 
 Any SPECTREFrontend::visitSubckt_header(SPECTREParser::Subckt_headerContext *ctx) { return visitChildren(ctx); }
@@ -246,25 +253,32 @@ Any SPECTREFrontend::visitAnalysis_type(SPECTREParser::Analysis_typeContext *ctx
 }
 
 /// === Component ===
+// name [(]node1 ... nodeN[)] master [param=value ...]
+// The device type is resolved once the whole netlist is read (see parse_spectre),
+// because the master may be a model or a subcircuit defined further down.
 Any SPECTREFrontend::visitComponent(SPECTREParser::ComponentContext* ctx) {
-    std::string id = ctx->component_id()->getText();
-    std::string master;
-    if (ctx->component_master()) {
-        master = ctx->component_master()->getText();
-    } else {
-        switch (std::toupper(id.front())) {
-            case 'R': master = "resistor";  break;
-            case 'C': master = "capacitor"; break;
-            case 'L': master = "inductor";  break;
-            case 'V': master = "vsource";   break;
-            case 'I': master = "isource";   break;
-            case 'D': master = "diode";     break;
-            case 'Q': master = "bjt";       break;
-            case 'M': master = "mos";       break;
-            default:  master = "device";    break;
+    auto component = _factory.component(ctx->component_id()->getText(), "");
+    this->add_to_parent(component);
+    this->push(component);
+    if (auto *connection = ctx->component_connection()) {
+        if (connection->OPEN_ROUND()) {
+            for (auto *item : connection->node_list_item())
+                visit(item);
+            if (connection->component_master())
+                component->setMaster(connection->component_master()->getText());
+        } else {
+            // Without parentheses the master is the last name, the others are nodes.
+            auto terms = connection->component_term();
+            for (size_t i = 0; i + 1 < terms.size(); ++i)
+                component->nodes.push_back(_factory.node(terms[i]->getText()));
+            if (!terms.empty())
+                component->setMaster(terms.back()->getText());
         }
     }
-    return this->advance_visit(ctx, _factory.component(id, master));
+    for (auto *attribute : ctx->component_attribute())
+        visit(attribute);
+    this->pop();
+    return component;
 }
 
 Any SPECTREFrontend::visitComponent_id(SPECTREParser::Component_idContext *ctx) { return visitChildren(ctx); }
@@ -273,25 +287,21 @@ Any SPECTREFrontend::visitComponent_master(SPECTREParser::Component_masterContex
 
 Any SPECTREFrontend::visitComponent_type(SPECTREParser::Component_typeContext *ctx) { return visitChildren(ctx); }
 
-Any SPECTREFrontend::visitComponent_value(SPECTREParser::Component_valueContext *ctx) {
-    auto value = visit(ctx->expression()).as<std::shared_ptr<structure::Value>>();
-    // The value is already added to the parent by visitExpression -> visitExpression_atom
-    // this->add_to_parent(value);
-    return value;
-}
-
+// pwl=(...), wave=[...]: a parameter named after its keyword, whose value is the list.
 Any SPECTREFrontend::visitComponent_value_list(SPECTREParser::Component_value_listContext *ctx) {
-    auto value_list = _factory.valueList(DelimiterType::dlm_none);
+    const std::string name = ctx->children.empty() ? std::string() : ctx->children[0]->getText();
+    auto parameter = _factory.parameter(_factory.identifier(name), nullptr, param_assign, false);
+    this->add_to_parent(parameter);
+    this->push(parameter);
+    auto value_list = _factory.valueList(ctx->OPEN_SQUARE() ? DelimiterType::dlm_square : DelimiterType::dlm_round);
     this->add_to_parent(value_list);
     this->push(value_list);
-    for (auto expr_ctx : ctx->expression()) {
-        visit(expr_ctx);
-    }
+    for (auto *item : ctx->array_item())
+        visit(item);
     this->pop();
-    return value_list;
+    this->pop();
+    return parameter;
 }
-
-Any SPECTREFrontend::visitComponent_analysis(SPECTREParser::Component_analysisContext *ctx) { return visitChildren(ctx); }
 
 Any SPECTREFrontend::visitComponent_attribute(SPECTREParser::Component_attributeContext *ctx) { return visitChildren(ctx); }
 
@@ -306,7 +316,10 @@ Any SPECTREFrontend::visitParameter_assign(SPECTREParser::Parameter_assignContex
     push(param);
     // 4) Evaluate RHS
     std::shared_ptr<structure::Value> val;
-    if (ctx->expression()) {
+    if (ctx->array_expression()) {
+        visit(ctx->array_expression());
+        val = param->getRight();
+    } else if (ctx->expression()) {
         visit(ctx->expression());
         // Value should already be assigned to the Parameter by add_to_parent
         val = param->getRight();
@@ -389,21 +402,52 @@ Any SPECTREFrontend::visitFilepath(SPECTREParser::FilepathContext *ctx) { return
 
 Any SPECTREFrontend::visitFilepath_element(SPECTREParser::Filepath_elementContext *ctx) { return visitChildren(ctx); }
 
-Any SPECTREFrontend::visitExpression(SPECTREParser::ExpressionContext *ctx) {
-    // TRACE_VISIT("Expression");
-    // Binary expression: expression operator expression
-    if (ctx->expression().size() == 2) {
-        auto op = to_operator(ctx->expression_operator());
-        auto expr = _factory.expression(op, nullptr, nullptr);
-        this->add_to_parent(expr);
-        this->push(expr);
-        visit(ctx->expression(0));
-        visit(ctx->expression(1));
-        this->pop();
-        return expr;
+// Parentheses only group: the AST keeps the structure of the expression and the
+// backends print the parentheses that the precedence of the operators requires.
+Any SPECTREFrontend::visitExprParen(SPECTREParser::ExprParenContext *ctx) {
+    return visit(ctx->expression());
+}
+
+Any SPECTREFrontend::visitExprUnary(SPECTREParser::ExprUnaryContext *ctx) {
+    const Operator op = to_operator_internal(ctx->op->getText());
+    // A signed literal (`-1.8`) is a number, not an expression.
+    if ((op == op_minus) || (op == op_plus)) {
+        if (auto *atom = dynamic_cast<SPECTREParser::ExprAtomContext *>(ctx->expression())) {
+            if (atom->expression_atom() && atom->expression_atom()->NUMBER()) {
+                auto value = to_number(atom->expression_atom()->NUMBER(), _factory);
+                auto number = utility::to<structure::Number<double>>(value);
+                if (number) {
+                    if (op == op_minus)
+                        number->setValue(-number->getValue());
+                    this->add_to_parent(number);
+                    return value;
+                }
+            }
+        }
     }
-    // For Unary, Function, Atom, Scope, etc.
-    return visitChildren(ctx);
+    auto expr = _factory.expressionUnary(op, nullptr);
+    this->add_to_parent(expr);
+    this->push(expr);
+    visit(ctx->expression());
+    this->pop();
+    return expr;
+}
+
+Any SPECTREFrontend::visitExprBinary(SPECTREParser::ExprBinaryContext *ctx) {
+    auto expr = _factory.expression(to_operator_internal(ctx->op->getText()), nullptr, nullptr);
+    this->add_to_parent(expr);
+    this->push(expr);
+    visit(ctx->expression(0));
+    visit(ctx->expression(1));
+    this->pop();
+    return expr;
+}
+
+Any SPECTREFrontend::visitExprTernary(SPECTREParser::ExprTernaryContext *ctx) {
+    // The AST has no conditional expression yet: stop rather than drop a branch.
+    const size_t line = ctx->getStart() ? ctx->getStart()->getLine() : 0;
+    throw std::runtime_error("line " + std::to_string(line) + ": the conditional operator `?:` (" +
+                             ctx->getText() + ") is not supported yet");
 }
 
 Any SPECTREFrontend::visitExpression_atom(SPECTREParser::Expression_atomContext *ctx) {
@@ -434,8 +478,6 @@ Any SPECTREFrontend::visitExpression_atom(SPECTREParser::Expression_atomContext 
     return Any();
 }
 
-Any SPECTREFrontend::visitExpression_pair(SPECTREParser::Expression_pairContext *ctx) { return visitChildren(ctx); }
-
 Any SPECTREFrontend::visitExpression_function_call(SPECTREParser::Expression_function_callContext *ctx) {
     auto func_call = _factory.functionCall(ctx->ID()->getText());
     this->add_to_parent(func_call);
@@ -445,29 +487,6 @@ Any SPECTREFrontend::visitExpression_function_call(SPECTREParser::Expression_fun
     }
     this->pop();
     return func_call;
-}
-
-Any SPECTREFrontend::visitExpression_operator(SPECTREParser::Expression_operatorContext *ctx) { return visitChildren(ctx); }
-
-Any SPECTREFrontend::visitExpression_scope(SPECTREParser::Expression_scopeContext *ctx) {
-    if (ctx->expression().size() == 1) {
-        return visit(ctx->expression(0));
-    }
-    // Multiple expressions - create a ValueList
-    DelimiterType delimiter = DelimiterType::dlm_none;
-    if (ctx->OPEN_ROUND()) {
-        delimiter = DelimiterType::dlm_round;
-    } else if (ctx->OPEN_CURLY()) {
-        delimiter = DelimiterType::dlm_curly;
-    } else if (ctx->APEX().size() > 0) {
-        delimiter = DelimiterType::dlm_apex;
-    }
-    auto valueList = _factory.valueList(delimiter);
-    this->add_to_parent(valueList);
-    this->push(valueList);
-    visitChildren(ctx);
-    this->pop();
-    return valueList;
 }
 
 Any SPECTREFrontend::visitArray_expression(SPECTREParser::Array_expressionContext *ctx) {
@@ -480,41 +499,36 @@ Any SPECTREFrontend::visitArray_expression(SPECTREParser::Array_expressionContex
     return valueList;
 }
 
+// An array element: a signed atom, a string or a parenthesised expression.
 Any SPECTREFrontend::visitArray_item(SPECTREParser::Array_itemContext *ctx) {
-    if (ctx->NUMBER()) {
-        auto num_val = to_number(ctx->NUMBER(), _factory);
-        if (!num_val) 
-            return Any();
-        this->add_to_parent(num_val);
-        return num_val;
-    }
-    if (ctx->ID()) {
-        auto id = _factory.identifier(ctx->ID()->getText());
-        this->add_to_parent(id);
-        return id;
+    if (ctx->expression()) {
+        return visit(ctx->expression());
     }
     if (ctx->STRING()) {
         auto str = _factory.string(strip_quotes(ctx->STRING()->getText()));
         this->add_to_parent(str);
         return str;
     }
-    // Handle keyword, analysis_type, component_type, and PERCENTAGE as identifiers
-    if (ctx->keyword() || ctx->analysis_type() || ctx->component_type() || ctx->PERCENTAGE()) {
-        auto id = _factory.identifier(ctx->getText());
-        this->add_to_parent(id);
-        return id;
+    const bool negative = (ctx->MINUS() != nullptr);
+    if (ctx->NUMBER()) {
+        auto value = to_number(ctx->NUMBER(), _factory);
+        auto number = utility::to<structure::Number<double>>(value);
+        if (!number)
+            return Any();
+        if (negative)
+            number->setValue(-number->getValue());
+        this->add_to_parent(number);
+        return value;
     }
-    return Any();
-}
-
-Any SPECTREFrontend::visitExpression_unary(SPECTREParser::Expression_unaryContext *ctx) {
-    auto op = to_operator(ctx);
-    auto expr = _factory.expressionUnary(op, nullptr);
-    this->add_to_parent(expr);
-    this->push(expr);
-    visit(ctx->expression());
-    this->pop();
-    return expr;
+    // ID, keyword, analysis_type, component_type and PERCENTAGE are names.
+    std::string text = ctx->getText();
+    if (!text.empty() && ((text.front() == '-') || (text.front() == '+')))
+        text.erase(0, 1);
+    std::shared_ptr<structure::Value> value = _factory.identifier(text);
+    if (negative)
+        value = _factory.expressionUnary(op_minus, value);
+    this->add_to_parent(value);
+    return value;
 }
 
 Any SPECTREFrontend::visitTime_point(SPECTREParser::Time_pointContext *ctx) { return visitChildren(ctx); }
@@ -951,23 +965,288 @@ antlrcpp::Any SPECTREFrontend::advance_visit(antlr4::ParserRuleContext *ctx, con
     return result;
 }
 
-std::shared_ptr<edacurry::structure::Object> parse_spectre(const std::string &path)
-{    
-    if (!utility::file_exists(path)) {
-        std::cerr << "ERROR: Cannot open file " << path << std::endl;
-        return nullptr;
+// ============================================================================
+namespace
+{
+/// @brief Collects the syntax errors of the lexer and of the parser.
+/// @details The default ANTLR listener only prints them and lets the parser recover,
+/// so a line that could not be read vanished from the netlist without an error.
+class CollectingErrorListener : public antlr4::BaseErrorListener {
+public:
+    void syntaxError(antlr4::Recognizer * /*recognizer*/,
+                     antlr4::Token * /*offendingSymbol*/,
+                     size_t line,
+                     size_t charPositionInLine,
+                     const std::string &msg,
+                     std::exception_ptr /*e*/) override
+    {
+        std::ostringstream ss;
+        ss << "line " << line << ":" << charPositionInLine << " " << msg;
+        messages.push_back(ss.str());
     }
-    std::string content = utility::read_file_without_cr(path);
-    antlr4::ANTLRInputStream input(content);
+
+    void throwIfAny(const std::string &source_name) const
+    {
+        if (messages.empty())
+            return;
+        std::ostringstream ss;
+        ss << "Spectre syntax error(s) in " << source_name << ":";
+        for (const auto &message : messages)
+            ss << "\n    " << message;
+        throw std::runtime_error(ss.str());
+    }
+
+    std::vector<std::string> messages;
+};
+
+/// @brief A run of lines in the same language (`simulator lang=spice|spectre`).
+struct LanguageBlock {
+    bool spice;
+    std::string text;
+};
+
+/// @brief Recognises `simulator lang=spice` and `simulator lang=spectre ...`.
+bool match_simulator_lang(const std::string &line, bool &spice)
+{
+    const std::string s = utility::to_lower(line);
+    size_t i            = s.find_first_not_of(" \t");
+    if ((i == std::string::npos) || (s.compare(i, 9, "simulator") != 0))
+        return false;
+    i += 9;
+    if ((i >= s.size()) || ((s[i] != ' ') && (s[i] != '\t')))
+        return false;
+    i = s.find_first_not_of(" \t", i);
+    if ((i == std::string::npos) || (s.compare(i, 4, "lang") != 0))
+        return false;
+    i = s.find_first_not_of(" \t", i + 4);
+    if ((i == std::string::npos) || (s[i] != '='))
+        return false;
+    i = s.find_first_not_of(" \t", i + 1);
+    if (i == std::string::npos)
+        return false;
+    if (s.compare(i, 5, "spice") == 0) {
+        spice = true;
+        return true;
+    }
+    if (s.compare(i, 7, "spectre") == 0) {
+        spice = false;
+        return true;
+    }
+    return false;
+}
+
+/// @brief Splits the netlist into blocks of the same language.
+/// @details Each block keeps the lines of the other blocks as empty lines, so the
+/// line numbers in the error messages are those of the file.
+std::vector<LanguageBlock> split_language_blocks(const std::string &content)
+{
+    std::vector<LanguageBlock> blocks;
+    std::istringstream stream(content);
+    std::string line;
+    size_t number = 0;
+    bool spice    = false;
+    blocks.push_back({ false, std::string() });
+    while (std::getline(stream, line)) {
+        ++number;
+        bool to_spice = false;
+        if (match_simulator_lang(line, to_spice) && (to_spice != spice)) {
+            spice = to_spice;
+            blocks.push_back({ spice, std::string(number - 1, '\n') });
+            // The switch to Spectre may carry `insensitive=yes`: keep it there.
+            blocks.back().text += spice ? std::string("\n") : line + "\n";
+            continue;
+        }
+        blocks.back().text += line + "\n";
+    }
+    return blocks;
+}
+
+/// @brief Moves all the objects of an owned list out of it.
+template <typename List>
+std::vector<typename List::value_type> take_all(List &list)
+{
+    std::vector<typename List::value_type> objects(list.begin(), list.end());
+    list.clear();
+    return objects;
+}
+
+/// @brief Calls @p f on @p object and on everything it contains.
+template <typename Function>
+void for_each_object(const std::shared_ptr<structure::Object> &object, Function &&f)
+{
+    if (!object)
+        return;
+    f(object);
+    if (auto circuit = utility::to<structure::Circuit>(object)) {
+        for (const auto &child : circuit->content)
+            for_each_object(child, f);
+    } else if (auto subckt = utility::to<structure::Subckt>(object)) {
+        for (const auto &child : subckt->content)
+            for_each_object(child, f);
+    } else if (auto library_def = utility::to<structure::LibraryDef>(object)) {
+        for (const auto &child : library_def->content)
+            for_each_object(child, f);
+    } else if (auto analysis = utility::to<structure::Analysis>(object)) {
+        for (const auto &child : analysis->content)
+            for_each_object(child, f);
+    } else if (auto control_scope = utility::to<structure::ControlScope>(object)) {
+        for (const auto &child : control_scope->content)
+            for_each_object(child, f);
+    }
+}
+
+/// @brief Guesses the device type of an instance whose master is not defined in the netlist.
+DeviceType guess_device_type(const std::shared_ptr<structure::Component> &component)
+{
+    const std::string &name = component->getName();
+    const size_t n          = component->nodes.size();
+    switch (name.empty() ? '\0' : std::toupper(static_cast<unsigned char>(name[0]))) {
+    case 'M':
+        if ((n >= 3) && (n <= 5))
+            return dev_mosfet;
+        break;
+    case 'Q':
+        if ((n >= 3) && (n <= 5))
+            return dev_bjt;
+        break;
+    case 'D':
+        if (n == 2)
+            return dev_diode;
+        break;
+    case 'J':
+        if (n == 3)
+            return dev_jfet;
+        break;
+    case 'R':
+        if (n == 2)
+            return dev_resistor;
+        break;
+    case 'C':
+        if (n == 2)
+            return dev_capacitor;
+        break;
+    case 'L':
+        if (n == 2)
+            return dev_inductor;
+        break;
+    default:
+        break;
+    }
+    return dev_subckt_instance;
+}
+
+/// @brief Gives every Spectre component its device type.
+/// @details SPICE blocks already have it (Eldo frontend). In the canonical form a
+/// primitive without model has no master, so `resistor`, `vsource`, ... are cleared:
+/// each backend writes the device in its own dialect.
+void resolve_device_types(const std::shared_ptr<structure::Object> &root, bool insensitive)
+{
+    auto key = [insensitive](const std::string &s) { return insensitive ? utility::to_lower(s) : s; };
+    std::set<std::string> subckts;
+    std::map<std::string, std::string> models;
+    for_each_object(root, [&](const std::shared_ptr<structure::Object> &object) {
+        if (auto subckt = utility::to<structure::Subckt>(object))
+            subckts.insert(key(subckt->getName()));
+        else if (auto model = utility::to<structure::Model>(object))
+            models[key(model->getName())] = model->getMaster();
+    });
+    std::map<std::string, std::string> assumed;
+    for_each_object(root, [&](const std::shared_ptr<structure::Object> &object) {
+        auto component = utility::to<structure::Component>(object);
+        if (!component || (component->getDeviceType() != dev_unknown))
+            return;
+        const std::string master = component->getMaster();
+        DeviceType type          = dev_unknown;
+        if (master.empty()) {
+            type = spice_letter_to_device_type(component->getName().empty() ? '\0' : component->getName()[0]);
+            if (type == dev_unknown)
+                type = dev_other;
+        } else if ((type = spectre_primitive_to_device_type(master)) != dev_unknown) {
+            component->setMaster("");
+        } else if (subckts.count(key(master))) {
+            type = dev_subckt_instance;
+        } else if (models.count(key(master))) {
+            const std::string &model_type = models[key(master)];
+            type = spectre_model_to_device_type(model_type);
+            if (type == dev_unknown)
+                type = spice_model_to_device_type(model_type); // a `.model` of a spice block
+            if (type == dev_unknown)
+                type = dev_other;
+        } else if ((type = spectre_model_to_device_type(master)) != dev_unknown) {
+            // A model type used directly as master, e.g. `D1 (a k) diode is=1e-14`.
+        } else {
+            type = guess_device_type(component);
+            if (!assumed.count(master))
+                assumed[master] = device_type_to_plain_string(type) + " (first seen on instance " + component->getName() + ")";
+        }
+        component->setDeviceType(type);
+    });
+    for (const auto &entry : assumed) {
+        std::cerr << "[edacurry] Spectre master `" << entry.first << "` is not defined in the netlist: assumed "
+                  << entry.second << "; set Component.device_type to override.\n";
+    }
+}
+
+/// @brief Parses a Spectre block and returns its circuit.
+std::shared_ptr<structure::Circuit> parse_spectre_block(const std::string &text, const std::string &source_name, bool &insensitive)
+{
+    antlr4::ANTLRInputStream input(text);
     edacurry::SPECTRELexer lexer(&input);
+    CollectingErrorListener errors;
+    lexer.removeErrorListeners();
+    lexer.addErrorListener(&errors);
     antlr4::CommonTokenStream tokens(&lexer);
     tokens.fill();
     edacurry::SPECTREParser parser(&tokens);
-    edacurry::frontend::SPECTREFrontend frontend(tokens);
-    std::cerr << "Invoking accept" << std::endl;
-    parser.netlist()->accept(&frontend);
-    std::cerr << "Finished accept" << std::endl;
-    return frontend.getRoot();
+    parser.removeErrorListeners();
+    parser.addErrorListener(&errors);
+    auto *tree = parser.netlist();
+    errors.throwIfAny(source_name);
+    SPECTREFrontend frontend(tokens);
+    tree->accept(&frontend);
+    insensitive = insensitive || frontend.isInsensitive();
+    return utility::to<structure::Circuit>(frontend.getRoot());
+}
+} // namespace
+
+std::shared_ptr<edacurry::structure::Object> parse_spectre_string(const std::string &content, const std::string &source_name)
+{
+    std::shared_ptr<structure::Circuit> root;
+    bool insensitive = false;
+    for (const auto &block : split_language_blocks(content)) {
+        std::shared_ptr<structure::Circuit> circuit;
+        if (block.spice) {
+            circuit = utility::to<structure::Circuit>(parse_eldo_string(block.text));
+        } else {
+            circuit = parse_spectre_block(block.text, source_name, insensitive);
+        }
+        if (!circuit)
+            continue;
+        if (!root) {
+            root = circuit;
+            continue;
+        }
+        // Merge the block into the circuit read so far, in the order of the file.
+        for (const auto &node : take_all(circuit->nodes))
+            root->nodes.push_back(node);
+        for (const auto &parameter : take_all(circuit->parameters))
+            root->parameters.push_back(parameter);
+        for (const auto &object : take_all(circuit->content))
+            root->content.push_back(object);
+    }
+    if (!root)
+        root = Factory().circuit("spectre_top", "");
+    root->setName("spectre_top");
+    root->setNetlistType(net_spectre);
+    resolve_device_types(root, insensitive);
+    return root;
+}
+
+std::shared_ptr<edacurry::structure::Object> parse_spectre(const std::string &path)
+{
+    if (!utility::file_exists(path))
+        throw std::runtime_error("Cannot open file " + path);
+    return parse_spectre_string(utility::read_file_without_cr(path), path);
 }
 
 } // namespace edacurry::frontend

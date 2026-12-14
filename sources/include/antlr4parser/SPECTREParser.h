@@ -13,87 +13,87 @@ namespace edacurry {
 class  SPECTREParser : public antlr4::Parser {
 public:
   enum {
-    BLOCK_COMMENT = 1, LINE_COMMENT = 2, GLOBAL = 3, INCLUDE = 4, CPP_INCLUDE = 5, 
-    AHDL_INCLUDE = 6, LIBRARY = 7, LIBRARY_END = 8, SECTION = 9, SECTION_END = 10, 
-    SUBCKT = 11, INLINE_SUBCKT = 12, SUBCKT_END = 13, SIMULATOR = 14, MODEL = 15, 
-    EXPORT = 16, SAVE = 17, ALTER = 18, ALTERGROUP = 19, OPTIONS = 20, SET = 21, 
-    SHELL = 22, INFO = 23, NODESET = 24, IC = 25, ASSERT = 26, CHECK = 27, 
-    LANGUAGE = 28, PORTS = 29, WAVE = 30, PWL = 31, SIN = 32, SFFM = 33, 
-    PULSE = 34, COEFFS = 35, INSENSITIVE = 36, IF = 37, ELSE = 38, PARAMETERS = 39, 
-    ANALOGMODEL = 40, CHECKPOINT = 41, SPECTRE = 42, SPICE = 43, STATISTICS = 44, 
-    PROCESS = 45, CORRELATE = 46, TRUNCATE = 47, MISMATCH = 48, VARY = 49, 
-    RELIABILITY = 50, AC = 51, ACMATCH = 52, DC = 53, DCMATCH = 54, ENVLP = 55, 
-    SP = 56, STB = 57, SWEEP = 58, TDR = 59, TRAN = 60, XF = 61, PAC = 62, 
-    PDISTO = 63, PNOISE = 64, PSP = 65, PSS = 66, PXF = 67, PZ = 68, QPAC = 69, 
-    QPNOISE = 70, QPSP = 71, QPSS = 72, QPXF = 73, SENS = 74, MONTECARLO = 75, 
-    NOISE = 76, CHECKLIMIT = 77, A2D = 78, B3SOIPD = 79, BJT = 80, BJT301 = 81, 
-    BJT500 = 82, BJT503 = 83, BJT504 = 84, BJT504T = 85, BSIM1 = 86, BSIM2 = 87, 
-    BSIM3 = 88, BSIM3V3 = 89, BSIM4 = 90, BSIMSOI = 91, BTASOI = 92, CAPACITOR = 93, 
-    CCCS = 94, CCVS = 95, CKTROM = 96, CORE = 97, D2A = 98, DELAY = 99, 
-    DIO500 = 100, DIODE = 101, EKV = 102, FOURIER = 103, GAAS = 104, HBT = 105, 
-    HISIM = 106, HVMOS = 107, INDUCTOR = 108, INTCAP = 109, IPROBE = 110, 
-    ISOURCE = 111, JFET = 112, JUNCAP = 113, MISNAN = 114, MOS11011 = 115, 
-    MOS11010 = 116, MOS3002 = 117, MOS3100 = 118, MOS1000 = 119, MOS1100 = 120, 
-    MUTUAL_INDUCTOR = 121, MSLINE = 122, MTLINE = 123, MOS705 = 124, MOS902 = 125, 
-    MOS903 = 126, MOS30 = 127, MOS40 = 128, MOS15 = 129, MOS0 = 130, MOS1 = 131, 
-    MOS2 = 132, MOS3 = 133, NODCAP = 134, NODE = 135, NPORT = 136, PARAMTEST = 137, 
-    PCCCS = 138, PCCVS = 139, PHY_RES = 140, PORT = 141, PSITFT = 142, PVCCS = 143, 
-    PVCVS = 144, QUANTITY = 145, RDIFF = 146, RELAY = 147, RESISTOR = 148, 
-    SCCCS = 149, SCCVS = 150, SVCCS = 151, SVCVS = 152, SWITCH = 153, TLINE = 154, 
-    TOM2 = 155, TOM3 = 156, TRANSFORMER = 157, VBIC = 158, VCCS = 159, VCVS = 160, 
-    VSOURCE = 161, WINDING = 162, ZCCCS = 163, ZCCVS = 164, ZVCCS = 165, 
-    ZVCVS = 166, BSOURCE = 167, EQUAL = 168, EXCLAMATION_MARK = 169, LESS_THAN = 170, 
-    GREATER_THAN = 171, LESS_THAN_EQUAL = 172, GREATER_THAN_EQUAL = 173, 
-    LOGIC_EQUAL = 174, LOGIC_NOT_EQUAL = 175, LOGIC_AND = 176, LOGIC_OR = 177, 
-    LOGIC_BITWISE_AND = 178, LOGIC_BITWISE_OR = 179, LOGIC_XOR = 180, BITWISE_SHIFT_LEFT = 181, 
-    BITWISE_SHIFT_RIGHT = 182, POWER_OPERATOR = 183, AND = 184, OR = 185, 
-    COLON = 186, SEMICOLON = 187, PLUS = 188, MINUS = 189, STAR = 190, OPEN_ROUND = 191, 
-    CLOSE_ROUND = 192, OPEN_SQUARE = 193, CLOSE_SQUARE = 194, OPEN_CURLY = 195, 
-    CLOSE_CURLY = 196, QUESTION_MARK = 197, COMMA = 198, DOLLAR = 199, AMPERSAND = 200, 
-    DOT = 201, UNDERSCORE = 202, AT_SIGN = 203, POUND_SIGN = 204, BACKSLASH = 205, 
-    SLASH = 206, APEX = 207, QUOTES = 208, PIPE = 209, PERCENT = 210, CARET = 211, 
-    TILDE = 212, ARROW = 213, NUMBER = 214, ID = 215, STRING = 216, PERCENTAGE = 217, 
-    COMPLEX = 218, WS = 219, NL = 220, CNL = 221
+    BLOCK_COMMENT = 1, LINE_COMMENT = 2, STAR_COMMENT = 3, GLOBAL = 4, INCLUDE = 5, 
+    CPP_INCLUDE = 6, AHDL_INCLUDE = 7, LIBRARY = 8, LIBRARY_END = 9, SECTION = 10, 
+    SECTION_END = 11, SUBCKT = 12, INLINE_SUBCKT = 13, SUBCKT_END = 14, 
+    SIMULATOR = 15, MODEL = 16, EXPORT = 17, SAVE = 18, ALTER = 19, ALTERGROUP = 20, 
+    OPTIONS = 21, SET = 22, SHELL = 23, INFO = 24, NODESET = 25, IC = 26, 
+    ASSERT = 27, CHECK = 28, LANGUAGE = 29, PORTS = 30, WAVE = 31, PWL = 32, 
+    SIN = 33, SFFM = 34, PULSE = 35, COEFFS = 36, INSENSITIVE = 37, IF = 38, 
+    ELSE = 39, PARAMETERS = 40, ANALOGMODEL = 41, CHECKPOINT = 42, SPECTRE = 43, 
+    SPICE = 44, STATISTICS = 45, PROCESS = 46, CORRELATE = 47, TRUNCATE = 48, 
+    MISMATCH = 49, VARY = 50, RELIABILITY = 51, AC = 52, ACMATCH = 53, DC = 54, 
+    DCMATCH = 55, ENVLP = 56, SP = 57, STB = 58, SWEEP = 59, TDR = 60, TRAN = 61, 
+    XF = 62, PAC = 63, PDISTO = 64, PNOISE = 65, PSP = 66, PSS = 67, PXF = 68, 
+    PZ = 69, QPAC = 70, QPNOISE = 71, QPSP = 72, QPSS = 73, QPXF = 74, SENS = 75, 
+    MONTECARLO = 76, NOISE = 77, CHECKLIMIT = 78, A2D = 79, B3SOIPD = 80, 
+    BJT = 81, BJT301 = 82, BJT500 = 83, BJT503 = 84, BJT504 = 85, BJT504T = 86, 
+    BSIM1 = 87, BSIM2 = 88, BSIM3 = 89, BSIM3V3 = 90, BSIM4 = 91, BSIMSOI = 92, 
+    BTASOI = 93, CAPACITOR = 94, CCCS = 95, CCVS = 96, CKTROM = 97, CORE = 98, 
+    D2A = 99, DELAY = 100, DIO500 = 101, DIODE = 102, EKV = 103, FOURIER = 104, 
+    GAAS = 105, HBT = 106, HISIM = 107, HVMOS = 108, INDUCTOR = 109, INTCAP = 110, 
+    IPROBE = 111, ISOURCE = 112, JFET = 113, JUNCAP = 114, MISNAN = 115, 
+    MOS11011 = 116, MOS11010 = 117, MOS3002 = 118, MOS3100 = 119, MOS1000 = 120, 
+    MOS1100 = 121, MUTUAL_INDUCTOR = 122, MSLINE = 123, MTLINE = 124, MOS705 = 125, 
+    MOS902 = 126, MOS903 = 127, MOS30 = 128, MOS40 = 129, MOS15 = 130, MOS0 = 131, 
+    MOS1 = 132, MOS2 = 133, MOS3 = 134, NODCAP = 135, NODE = 136, NPORT = 137, 
+    PARAMTEST = 138, PCCCS = 139, PCCVS = 140, PHY_RES = 141, PORT = 142, 
+    PSITFT = 143, PVCCS = 144, PVCVS = 145, QUANTITY = 146, RDIFF = 147, 
+    RELAY = 148, RESISTOR = 149, SCCCS = 150, SCCVS = 151, SVCCS = 152, 
+    SVCVS = 153, SWITCH = 154, TLINE = 155, TOM2 = 156, TOM3 = 157, TRANSFORMER = 158, 
+    VBIC = 159, VCCS = 160, VCVS = 161, VSOURCE = 162, WINDING = 163, ZCCCS = 164, 
+    ZCCVS = 165, ZVCCS = 166, ZVCVS = 167, BSOURCE = 168, EQUAL = 169, EXCLAMATION_MARK = 170, 
+    LESS_THAN = 171, GREATER_THAN = 172, LESS_THAN_EQUAL = 173, GREATER_THAN_EQUAL = 174, 
+    LOGIC_EQUAL = 175, LOGIC_NOT_EQUAL = 176, LOGIC_AND = 177, LOGIC_OR = 178, 
+    LOGIC_BITWISE_AND = 179, LOGIC_BITWISE_OR = 180, LOGIC_XOR = 181, BITWISE_SHIFT_LEFT = 182, 
+    BITWISE_SHIFT_RIGHT = 183, POWER_OPERATOR = 184, AND = 185, OR = 186, 
+    COLON = 187, SEMICOLON = 188, PLUS = 189, MINUS = 190, STAR = 191, OPEN_ROUND = 192, 
+    CLOSE_ROUND = 193, OPEN_SQUARE = 194, CLOSE_SQUARE = 195, OPEN_CURLY = 196, 
+    CLOSE_CURLY = 197, QUESTION_MARK = 198, COMMA = 199, DOLLAR = 200, AMPERSAND = 201, 
+    DOT = 202, UNDERSCORE = 203, AT_SIGN = 204, POUND_SIGN = 205, BACKSLASH = 206, 
+    SLASH = 207, APEX = 208, QUOTES = 209, PIPE = 210, PERCENT = 211, CARET = 212, 
+    TILDE = 213, ARROW = 214, NUMBER = 215, ID = 216, STRING = 217, PERCENTAGE = 218, 
+    COMPLEX = 219, WS = 220, NL = 221, CNL = 222
   };
 
   enum {
     RuleNetlist = 0, RuleNetlist_title = 1, RuleNetlist_entity = 2, RuleInclude = 3, 
     RuleStandard_include = 4, RuleCpp_include = 5, RuleAhdl_include = 6, 
-    RuleLang = 7, RuleLibrary = 8, RuleLibrary_header = 9, RuleLibrary_content = 10, 
-    RuleLibrary_footer = 11, RuleSection = 12, RuleSection_header = 13, 
-    RuleSection_content = 14, RuleSection_footer = 15, RuleAnalogmodel = 16, 
-    RuleSubckt = 17, RuleSubckt_header = 18, RuleSubckt_content = 19, RuleSubckt_footer = 20, 
-    RuleIf_statement = 21, RuleIf_alternative = 22, RuleIf_body = 23, RuleAnalysis = 24, 
-    RuleAc = 25, RuleAcmatch = 26, RuleDc = 27, RuleDcmatch = 28, RuleEnvlp = 29, 
-    RuleSp = 30, RuleStb = 31, RuleSweep = 32, RuleSweep_header = 33, RuleSweep_content = 34, 
-    RuleSweep_footer = 35, RuleTdr = 36, RuleTran = 37, RuleXf = 38, RulePac = 39, 
-    RulePdisto = 40, RulePnoise = 41, RulePsp = 42, RulePss = 43, RulePxf = 44, 
-    RulePz = 45, RuleQpac = 46, RuleQpnoise = 47, RuleQpsp = 48, RuleQpss = 49, 
-    RuleQpxf = 50, RuleSens = 51, RuleSens_output_variables_list = 52, RuleSens_design_parameters_list = 53, 
-    RuleSens_analyses_list = 54, RuleMontecarlo = 55, RuleMontecarlo_header = 56, 
-    RuleMontecarlo_content = 57, RuleMontecarlo_export = 58, RuleMontecarlo_footer = 59, 
-    RuleNoise = 60, RuleChecklimit = 61, RuleGlobal = 62, RuleModel = 63, 
-    RuleModel_name = 64, RuleModel_master = 65, RuleControl = 66, RuleAlter = 67, 
-    RuleAltergroup = 68, RuleAltergroup_header = 69, RuleAltergroup_content = 70, 
-    RuleAltergroup_footer = 71, RuleAssert_statement = 72, RuleCheck_statement = 73, 
-    RuleSave = 74, RuleOption = 75, RuleSet = 76, RuleShell = 77, RuleInfo = 78, 
-    RuleNodeset = 79, RuleIc = 80, RuleStatistics = 81, RuleStatistics_header = 82, 
-    RuleStatistics_content = 83, RuleStatistics_footer = 84, RuleProcess = 85, 
-    RuleMismatch = 86, RuleCorrelate = 87, RuleTruncate = 88, RuleVary = 89, 
-    RuleReliability = 90, RuleReliability_header = 91, RuleReliability_content = 92, 
-    RuleReliability_footer = 93, RuleReliability_control = 94, RuleGlobal_declarations = 95, 
-    RuleComponent = 96, RuleComponent_id = 97, RuleComponent_master = 98, 
-    RuleComponent_attribute = 99, RuleComponent_value = 100, RuleComponent_value_list = 101, 
-    RuleComponent_analysis = 102, RuleNode_list = 103, RuleNode_list_item = 104, 
-    RuleNode_mapping = 105, RuleNode_pair = 106, RuleNode_branch = 107, 
-    RuleNode = 108, RuleExpression = 109, RuleExpression_unary = 110, RuleExpression_function_call = 111, 
-    RuleExpression_pair = 112, RuleExpression_scope = 113, RuleExpression_operator = 114, 
-    RuleExpression_atom = 115, RuleParameter_list = 116, RuleParameter_list_item = 117, 
-    RuleArray_expression = 118, RuleArray_item = 119, RuleParameter_assign = 120, 
-    RuleParameter_id = 121, RuleParameter_access = 122, RuleValue_access = 123, 
-    RuleValue_access_assign = 124, RuleTime_pair = 125, RuleTime_point = 126, 
-    RuleFilepath = 127, RuleFilepath_element = 128, RuleKeyword = 129, RuleAnalysis_type = 130, 
-    RuleComponent_type = 131
+    RuleLang = 7, RuleLang_statement = 8, RuleLibrary = 9, RuleLibrary_header = 10, 
+    RuleLibrary_content = 11, RuleLibrary_footer = 12, RuleSection = 13, 
+    RuleSection_header = 14, RuleSection_content = 15, RuleSection_footer = 16, 
+    RuleAnalogmodel = 17, RuleSubckt = 18, RuleSubckt_header = 19, RuleSubckt_content = 20, 
+    RuleSubckt_footer = 21, RuleIf_statement = 22, RuleIf_alternative = 23, 
+    RuleIf_body = 24, RuleAnalysis = 25, RuleAc = 26, RuleAcmatch = 27, 
+    RuleDc = 28, RuleDcmatch = 29, RuleEnvlp = 30, RuleSp = 31, RuleStb = 32, 
+    RuleSweep = 33, RuleSweep_header = 34, RuleSweep_content = 35, RuleSweep_footer = 36, 
+    RuleTdr = 37, RuleTran = 38, RuleXf = 39, RulePac = 40, RulePdisto = 41, 
+    RulePnoise = 42, RulePsp = 43, RulePss = 44, RulePxf = 45, RulePz = 46, 
+    RuleQpac = 47, RuleQpnoise = 48, RuleQpsp = 49, RuleQpss = 50, RuleQpxf = 51, 
+    RuleSens = 52, RuleSens_output_variables_list = 53, RuleSens_design_parameters_list = 54, 
+    RuleSens_analyses_list = 55, RuleMontecarlo = 56, RuleMontecarlo_header = 57, 
+    RuleMontecarlo_content = 58, RuleMontecarlo_export = 59, RuleMontecarlo_footer = 60, 
+    RuleNoise = 61, RuleChecklimit = 62, RuleGlobal = 63, RuleModel = 64, 
+    RuleModel_name = 65, RuleModel_master = 66, RuleControl = 67, RuleAlter = 68, 
+    RuleAltergroup = 69, RuleAltergroup_header = 70, RuleAltergroup_content = 71, 
+    RuleAltergroup_footer = 72, RuleAssert_statement = 73, RuleCheck_statement = 74, 
+    RuleSave = 75, RuleOption = 76, RuleSet = 77, RuleShell = 78, RuleInfo = 79, 
+    RuleNodeset = 80, RuleIc = 81, RuleStatistics = 82, RuleStatistics_header = 83, 
+    RuleStatistics_content = 84, RuleStatistics_footer = 85, RuleProcess = 86, 
+    RuleMismatch = 87, RuleCorrelate = 88, RuleTruncate = 89, RuleVary = 90, 
+    RuleReliability = 91, RuleReliability_header = 92, RuleReliability_content = 93, 
+    RuleReliability_footer = 94, RuleReliability_control = 95, RuleGlobal_declarations = 96, 
+    RuleComponent = 97, RuleComponent_id = 98, RuleComponent_connection = 99, 
+    RuleComponent_term = 100, RuleComponent_master = 101, RuleComponent_attribute = 102, 
+    RuleComponent_value_list = 103, RuleNode_list = 104, RuleNode_list_item = 105, 
+    RuleNode_mapping = 106, RuleNode_pair = 107, RuleNode_branch = 108, 
+    RuleNode = 109, RuleExpression = 110, RuleExpression_function_call = 111, 
+    RuleExpression_atom = 112, RuleParameter_list = 113, RuleParameter_list_item = 114, 
+    RuleArray_expression = 115, RuleArray_item = 116, RuleParameter_assign = 117, 
+    RuleParameter_id = 118, RuleParameter_access = 119, RuleValue_access = 120, 
+    RuleValue_access_assign = 121, RuleTime_pair = 122, RuleTime_point = 123, 
+    RuleFilepath = 124, RuleFilepath_element = 125, RuleKeyword = 126, RuleAnalysis_type = 127, 
+    RuleComponent_type = 128
   };
 
   SPECTREParser(antlr4::TokenStream *input);
@@ -114,6 +114,7 @@ public:
   class Cpp_includeContext;
   class Ahdl_includeContext;
   class LangContext;
+  class Lang_statementContext;
   class LibraryContext;
   class Library_headerContext;
   class Library_contentContext;
@@ -204,11 +205,11 @@ public:
   class Global_declarationsContext;
   class ComponentContext;
   class Component_idContext;
+  class Component_connectionContext;
+  class Component_termContext;
   class Component_masterContext;
   class Component_attributeContext;
-  class Component_valueContext;
   class Component_value_listContext;
-  class Component_analysisContext;
   class Node_listContext;
   class Node_list_itemContext;
   class Node_mappingContext;
@@ -216,11 +217,7 @@ public:
   class Node_branchContext;
   class NodeContext;
   class ExpressionContext;
-  class Expression_unaryContext;
   class Expression_function_callContext;
-  class Expression_pairContext;
-  class Expression_scopeContext;
-  class Expression_operatorContext;
   class Expression_atomContext;
   class Parameter_listContext;
   class Parameter_list_itemContext;
@@ -246,7 +243,6 @@ public:
     antlr4::tree::TerminalNode *EOF();
     std::vector<antlr4::tree::TerminalNode *> NL();
     antlr4::tree::TerminalNode* NL(size_t i);
-    LangContext *lang();
     std::vector<Netlist_entityContext *> netlist_entity();
     Netlist_entityContext* netlist_entity(size_t i);
 
@@ -290,6 +286,7 @@ public:
     ModelContext *model();
     Global_declarationsContext *global_declarations();
     ControlContext *control();
+    Lang_statementContext *lang_statement();
     ComponentContext *component();
     SectionContext *section();
     AnalogmodelContext *analogmodel();
@@ -402,6 +399,24 @@ public:
   };
 
   LangContext* lang();
+
+  class  Lang_statementContext : public antlr4::ParserRuleContext {
+  public:
+    Lang_statementContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    LangContext *lang();
+    antlr4::tree::TerminalNode *EOF();
+    std::vector<antlr4::tree::TerminalNode *> NL();
+    antlr4::tree::TerminalNode* NL(size_t i);
+
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Lang_statementContext* lang_statement();
 
   class  LibraryContext : public antlr4::ParserRuleContext {
   public:
@@ -2177,9 +2192,8 @@ public:
     ComponentContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
     Component_idContext *component_id();
+    Component_connectionContext *component_connection();
     antlr4::tree::TerminalNode *EOF();
-    Node_listContext *node_list();
-    Component_masterContext *component_master();
     std::vector<Component_attributeContext *> component_attribute();
     Component_attributeContext* component_attribute(size_t i);
     std::vector<antlr4::tree::TerminalNode *> NL();
@@ -2209,6 +2223,43 @@ public:
 
   Component_idContext* component_id();
 
+  class  Component_connectionContext : public antlr4::ParserRuleContext {
+  public:
+    Component_connectionContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    antlr4::tree::TerminalNode *OPEN_ROUND();
+    antlr4::tree::TerminalNode *CLOSE_ROUND();
+    std::vector<Node_list_itemContext *> node_list_item();
+    Node_list_itemContext* node_list_item(size_t i);
+    Component_masterContext *component_master();
+    std::vector<Component_termContext *> component_term();
+    Component_termContext* component_term(size_t i);
+
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Component_connectionContext* component_connection();
+
+  class  Component_termContext : public antlr4::ParserRuleContext {
+  public:
+    Component_termContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+    virtual size_t getRuleIndex() const override;
+    NodeContext *node();
+    Component_typeContext *component_type();
+
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+   
+  };
+
+  Component_termContext* component_term();
+
   class  Component_masterContext : public antlr4::ParserRuleContext {
   public:
     Component_masterContext(antlr4::ParserRuleContext *parent, size_t invokingState);
@@ -2229,14 +2280,8 @@ public:
   public:
     Component_attributeContext(antlr4::ParserRuleContext *parent, size_t invokingState);
     virtual size_t getRuleIndex() const override;
-    std::vector<Parameter_assignContext *> parameter_assign();
-    Parameter_assignContext* parameter_assign(size_t i);
-    std::vector<Component_analysisContext *> component_analysis();
-    Component_analysisContext* component_analysis(size_t i);
-    std::vector<Component_value_listContext *> component_value_list();
-    Component_value_listContext* component_value_list(size_t i);
-    std::vector<Component_valueContext *> component_value();
-    Component_valueContext* component_value(size_t i);
+    Parameter_assignContext *parameter_assign();
+    Component_value_listContext *component_value_list();
 
     virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
     virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
@@ -2246,24 +2291,6 @@ public:
   };
 
   Component_attributeContext* component_attribute();
-
-  class  Component_valueContext : public antlr4::ParserRuleContext {
-  public:
-    Component_valueContext(antlr4::ParserRuleContext *parent, size_t invokingState);
-    virtual size_t getRuleIndex() const override;
-    antlr4::tree::TerminalNode *STRING();
-    ExpressionContext *expression();
-    antlr4::tree::TerminalNode *OPEN_CURLY();
-    antlr4::tree::TerminalNode *CLOSE_CURLY();
-
-    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
-    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
-
-    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
-  };
-
-  Component_valueContext* component_value();
 
   class  Component_value_listContext : public antlr4::ParserRuleContext {
   public:
@@ -2278,14 +2305,12 @@ public:
     antlr4::tree::TerminalNode *WAVE();
     antlr4::tree::TerminalNode *COEFFS();
     antlr4::tree::TerminalNode *EQUAL();
-    std::vector<Time_pairContext *> time_pair();
-    Time_pairContext* time_pair(size_t i);
-    std::vector<ExpressionContext *> expression();
-    ExpressionContext* expression(size_t i);
+    std::vector<Array_itemContext *> array_item();
+    Array_itemContext* array_item(size_t i);
+    std::vector<antlr4::tree::TerminalNode *> COMMA();
+    antlr4::tree::TerminalNode* COMMA(size_t i);
     antlr4::tree::TerminalNode *OPEN_SQUARE();
     antlr4::tree::TerminalNode *CLOSE_SQUARE();
-    std::vector<antlr4::tree::TerminalNode *> OPEN_CURLY();
-    antlr4::tree::TerminalNode* OPEN_CURLY(size_t i);
 
     virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
     virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
@@ -2295,25 +2320,6 @@ public:
   };
 
   Component_value_listContext* component_value_list();
-
-  class  Component_analysisContext : public antlr4::ParserRuleContext {
-  public:
-    Component_analysisContext(antlr4::ParserRuleContext *parent, size_t invokingState);
-    virtual size_t getRuleIndex() const override;
-    antlr4::tree::TerminalNode *OPEN_CURLY();
-    antlr4::tree::TerminalNode *CLOSE_CURLY();
-    antlr4::tree::TerminalNode *AC();
-    antlr4::tree::TerminalNode *DC();
-    ExpressionContext *expression();
-
-    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
-    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
-
-    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
-  };
-
-  Component_analysisContext* component_analysis();
 
   class  Node_listContext : public antlr4::ParserRuleContext {
   public:
@@ -2422,44 +2428,121 @@ public:
   class  ExpressionContext : public antlr4::ParserRuleContext {
   public:
     ExpressionContext(antlr4::ParserRuleContext *parent, size_t invokingState);
+   
+    ExpressionContext() : antlr4::ParserRuleContext() { }
+    void copyFrom(ExpressionContext *context);
+    using antlr4::ParserRuleContext::copyFrom;
+
     virtual size_t getRuleIndex() const override;
-    Expression_unaryContext *expression_unary();
-    Expression_function_callContext *expression_function_call();
-    Expression_scopeContext *expression_scope();
+
+   
+  };
+
+  class  ExprParenContext : public ExpressionContext {
+  public:
+    ExprParenContext(ExpressionContext *ctx);
+
+    antlr4::tree::TerminalNode *OPEN_ROUND();
+    ExpressionContext *expression();
+    antlr4::tree::TerminalNode *CLOSE_ROUND();
+    antlr4::tree::TerminalNode *OPEN_CURLY();
+    antlr4::tree::TerminalNode *CLOSE_CURLY();
+    std::vector<antlr4::tree::TerminalNode *> APEX();
+    antlr4::tree::TerminalNode* APEX(size_t i);
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+  };
+
+  class  ExprAtomContext : public ExpressionContext {
+  public:
+    ExprAtomContext(ExpressionContext *ctx);
+
     Expression_atomContext *expression_atom();
-    Expression_pairContext *expression_pair();
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+  };
+
+  class  ExprCallContext : public ExpressionContext {
+  public:
+    ExprCallContext(ExpressionContext *ctx);
+
+    Expression_function_callContext *expression_function_call();
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+  };
+
+  class  ExprBinaryContext : public ExpressionContext {
+  public:
+    ExprBinaryContext(ExpressionContext *ctx);
+
+    antlr4::Token *op = nullptr;
+    std::vector<ExpressionContext *> expression();
+    ExpressionContext* expression(size_t i);
+    antlr4::tree::TerminalNode *POWER_OPERATOR();
+    antlr4::tree::TerminalNode *STAR();
+    antlr4::tree::TerminalNode *SLASH();
+    antlr4::tree::TerminalNode *PERCENT();
+    antlr4::tree::TerminalNode *PLUS();
+    antlr4::tree::TerminalNode *MINUS();
+    antlr4::tree::TerminalNode *BITWISE_SHIFT_LEFT();
+    antlr4::tree::TerminalNode *BITWISE_SHIFT_RIGHT();
+    antlr4::tree::TerminalNode *LESS_THAN();
+    antlr4::tree::TerminalNode *LESS_THAN_EQUAL();
+    antlr4::tree::TerminalNode *GREATER_THAN();
+    antlr4::tree::TerminalNode *GREATER_THAN_EQUAL();
+    antlr4::tree::TerminalNode *LOGIC_EQUAL();
+    antlr4::tree::TerminalNode *LOGIC_NOT_EQUAL();
+    antlr4::tree::TerminalNode *LOGIC_BITWISE_AND();
+    antlr4::tree::TerminalNode *CARET();
+    antlr4::tree::TerminalNode *LOGIC_XOR();
+    antlr4::tree::TerminalNode *LOGIC_BITWISE_OR();
+    antlr4::tree::TerminalNode *LOGIC_AND();
+    antlr4::tree::TerminalNode *AND();
+    antlr4::tree::TerminalNode *LOGIC_OR();
+    antlr4::tree::TerminalNode *OR();
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+  };
+
+  class  ExprUnaryContext : public ExpressionContext {
+  public:
+    ExprUnaryContext(ExpressionContext *ctx);
+
+    antlr4::Token *op = nullptr;
+    ExpressionContext *expression();
+    antlr4::tree::TerminalNode *PLUS();
+    antlr4::tree::TerminalNode *MINUS();
+    antlr4::tree::TerminalNode *EXCLAMATION_MARK();
+    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
+    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
+
+    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
+  };
+
+  class  ExprTernaryContext : public ExpressionContext {
+  public:
+    ExprTernaryContext(ExpressionContext *ctx);
+
     std::vector<ExpressionContext *> expression();
     ExpressionContext* expression(size_t i);
     antlr4::tree::TerminalNode *QUESTION_MARK();
     antlr4::tree::TerminalNode *COLON();
-    Expression_operatorContext *expression_operator();
-
     virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
     virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
 
     virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
   };
 
   ExpressionContext* expression();
   ExpressionContext* expression(int precedence);
-  class  Expression_unaryContext : public antlr4::ParserRuleContext {
-  public:
-    Expression_unaryContext(antlr4::ParserRuleContext *parent, size_t invokingState);
-    virtual size_t getRuleIndex() const override;
-    ExpressionContext *expression();
-    antlr4::tree::TerminalNode *PLUS();
-    antlr4::tree::TerminalNode *MINUS();
-
-    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
-    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
-
-    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
-  };
-
-  Expression_unaryContext* expression_unary();
-
   class  Expression_function_callContext : public antlr4::ParserRuleContext {
   public:
     Expression_function_callContext(antlr4::ParserRuleContext *parent, size_t invokingState);
@@ -2480,82 +2563,6 @@ public:
   };
 
   Expression_function_callContext* expression_function_call();
-
-  class  Expression_pairContext : public antlr4::ParserRuleContext {
-  public:
-    Expression_pairContext(antlr4::ParserRuleContext *parent, size_t invokingState);
-    virtual size_t getRuleIndex() const override;
-    std::vector<Expression_atomContext *> expression_atom();
-    Expression_atomContext* expression_atom(size_t i);
-    antlr4::tree::TerminalNode *COMMA();
-
-    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
-    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
-
-    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
-  };
-
-  Expression_pairContext* expression_pair();
-
-  class  Expression_scopeContext : public antlr4::ParserRuleContext {
-  public:
-    Expression_scopeContext(antlr4::ParserRuleContext *parent, size_t invokingState);
-    virtual size_t getRuleIndex() const override;
-    antlr4::tree::TerminalNode *OPEN_ROUND();
-    antlr4::tree::TerminalNode *OPEN_CURLY();
-    std::vector<antlr4::tree::TerminalNode *> APEX();
-    antlr4::tree::TerminalNode* APEX(size_t i);
-    antlr4::tree::TerminalNode *CLOSE_ROUND();
-    antlr4::tree::TerminalNode *CLOSE_CURLY();
-    std::vector<ExpressionContext *> expression();
-    ExpressionContext* expression(size_t i);
-    std::vector<antlr4::tree::TerminalNode *> COMMA();
-    antlr4::tree::TerminalNode* COMMA(size_t i);
-
-    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
-    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
-
-    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
-  };
-
-  Expression_scopeContext* expression_scope();
-
-  class  Expression_operatorContext : public antlr4::ParserRuleContext {
-  public:
-    Expression_operatorContext(antlr4::ParserRuleContext *parent, size_t invokingState);
-    virtual size_t getRuleIndex() const override;
-    antlr4::tree::TerminalNode *PLUS();
-    antlr4::tree::TerminalNode *MINUS();
-    antlr4::tree::TerminalNode *STAR();
-    antlr4::tree::TerminalNode *SLASH();
-    antlr4::tree::TerminalNode *LOGIC_AND();
-    antlr4::tree::TerminalNode *LOGIC_BITWISE_AND();
-    antlr4::tree::TerminalNode *LOGIC_OR();
-    antlr4::tree::TerminalNode *LOGIC_BITWISE_OR();
-    antlr4::tree::TerminalNode *LOGIC_EQUAL();
-    antlr4::tree::TerminalNode *LOGIC_NOT_EQUAL();
-    antlr4::tree::TerminalNode *LOGIC_XOR();
-    antlr4::tree::TerminalNode *LESS_THAN();
-    antlr4::tree::TerminalNode *LESS_THAN_EQUAL();
-    antlr4::tree::TerminalNode *GREATER_THAN();
-    antlr4::tree::TerminalNode *GREATER_THAN_EQUAL();
-    antlr4::tree::TerminalNode *EXCLAMATION_MARK();
-    antlr4::tree::TerminalNode *BITWISE_SHIFT_LEFT();
-    antlr4::tree::TerminalNode *BITWISE_SHIFT_RIGHT();
-    antlr4::tree::TerminalNode *POWER_OPERATOR();
-    antlr4::tree::TerminalNode *CARET();
-    antlr4::tree::TerminalNode *PERCENT();
-
-    virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
-    virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
-
-    virtual antlrcpp::Any accept(antlr4::tree::ParseTreeVisitor *visitor) override;
-   
-  };
-
-  Expression_operatorContext* expression_operator();
 
   class  Expression_atomContext : public antlr4::ParserRuleContext {
   public:
@@ -2621,6 +2628,8 @@ public:
     antlr4::tree::TerminalNode *CLOSE_SQUARE();
     std::vector<Array_itemContext *> array_item();
     Array_itemContext* array_item(size_t i);
+    std::vector<antlr4::tree::TerminalNode *> COMMA();
+    antlr4::tree::TerminalNode* COMMA(size_t i);
 
     virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
     virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
@@ -2637,11 +2646,16 @@ public:
     virtual size_t getRuleIndex() const override;
     antlr4::tree::TerminalNode *NUMBER();
     antlr4::tree::TerminalNode *ID();
-    antlr4::tree::TerminalNode *STRING();
     antlr4::tree::TerminalNode *PERCENTAGE();
     KeywordContext *keyword();
     Analysis_typeContext *analysis_type();
     Component_typeContext *component_type();
+    antlr4::tree::TerminalNode *PLUS();
+    antlr4::tree::TerminalNode *MINUS();
+    antlr4::tree::TerminalNode *STRING();
+    antlr4::tree::TerminalNode *OPEN_ROUND();
+    ExpressionContext *expression();
+    antlr4::tree::TerminalNode *CLOSE_ROUND();
 
     virtual void enterRule(antlr4::tree::ParseTreeListener *listener) override;
     virtual void exitRule(antlr4::tree::ParseTreeListener *listener) override;
@@ -2658,6 +2672,7 @@ public:
     virtual size_t getRuleIndex() const override;
     Parameter_idContext *parameter_id();
     antlr4::tree::TerminalNode *EQUAL();
+    Array_expressionContext *array_expression();
     ExpressionContext *expression();
     FilepathContext *filepath();
 
@@ -2676,11 +2691,11 @@ public:
     virtual size_t getRuleIndex() const override;
     std::vector<antlr4::tree::TerminalNode *> ID();
     antlr4::tree::TerminalNode* ID(size_t i);
+    KeywordContext *keyword();
+    Analysis_typeContext *analysis_type();
+    Component_typeContext *component_type();
     antlr4::tree::TerminalNode *SECTION();
-    antlr4::tree::TerminalNode *DC();
     antlr4::tree::TerminalNode *SAVE();
-    antlr4::tree::TerminalNode *DELAY();
-    antlr4::tree::TerminalNode *PORTS();
     std::vector<antlr4::tree::TerminalNode *> COLON();
     antlr4::tree::TerminalNode* COLON(size_t i);
 

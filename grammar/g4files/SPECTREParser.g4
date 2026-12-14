@@ -7,12 +7,15 @@ options {
     tokenVocab = SPECTRELexer;
 }
 
+// Every statement ends at the end of its line (NL+) or of the file. A terminator
+// that matched zero newlines let two statements share a line, so the parser could
+// end an instance after its node list and read its master as a new instance.
 netlist
-  :  NL* (lang NL+)? ( netlist_entity NL* )* EOF;                  
+  :  NL* ( netlist_entity NL* )* EOF;
 
 // ============================================================================
 netlist_title
-    : ID+ (NL* | EOF);
+    : ID+ (NL+ | EOF);
 
 // ============================================================================
 netlist_entity
@@ -24,6 +27,7 @@ netlist_entity
     | model
     | global_declarations
     | control
+    | lang_statement
     | component
     | section
     | analogmodel
@@ -41,11 +45,11 @@ include
     | ahdl_include
     ;
 standard_include
-    : INCLUDE  filepath parameter_assign? (NL* | EOF);
+    : INCLUDE  filepath parameter_assign? (NL+ | EOF);
 cpp_include
-    : CPP_INCLUDE filepath (NL* | EOF);
+    : CPP_INCLUDE filepath (NL+ | EOF);
 ahdl_include
-    : AHDL_INCLUDE filepath MINUS? ID? (NL* | EOF);
+    : AHDL_INCLUDE filepath MINUS? ID? (NL+ | EOF);
 
 
 // ============================================================================
@@ -57,6 +61,8 @@ lang
     : SIMULATOR LANGUAGE EQUAL SPICE
     | SIMULATOR LANGUAGE EQUAL SPECTRE (INSENSITIVE EQUAL ID)?
     ;
+lang_statement
+    : lang (NL+ | EOF);
 
 // ============================================================================
 // Library Definition
@@ -66,13 +72,13 @@ lang
 //      library [<name>]
 //
 library
-    : library_header library_content+ library_footer;
+    : library_header library_content* library_footer;
 library_header
-    : LIBRARY ID (NL* | EOF);
+    : LIBRARY ID (NL+ | EOF);
 library_content
     : netlist_entity;
 library_footer
-    : LIBRARY_END ID? (NL* | EOF);
+    : LIBRARY_END ID? (NL+ | EOF);
 
 // ============================================================================
 // Section Definition
@@ -81,14 +87,14 @@ library_footer
 //          statements
 //      endsection [<name>]
 //
-section 
-    : section_header section_content+ section_footer;
+section
+    : section_header section_content* section_footer;
 section_header
-    : SECTION ID (NL* | EOF);
+    : SECTION ID (NL+ | EOF);
 section_content
     : netlist_entity;
 section_footer
-    : SECTION_END ID? (NL* | EOF);
+    : SECTION_END ID? (NL+ | EOF);
 
 // ============================================================================
 // Analog Model
@@ -96,8 +102,8 @@ section_footer
 //      name [(]<node> ... <node>[)] analogmodel modelname=mastername [<param>=<value> ...]
 //
 analogmodel
-    : ID node_list ANALOGMODEL parameter_list (NL* | EOF)
-    | ID node_list ANALOGMODEL (NL* | EOF)
+    : ID node_list ANALOGMODEL parameter_list (NL+ | EOF)
+    | ID node_list ANALOGMODEL (NL+ | EOF)
     ;
 
 // ============================================================================
@@ -109,13 +115,13 @@ analogmodel
 //      ends [<name>]
 //
 subckt
-    : subckt_header subckt_content+ subckt_footer;
+    : subckt_header subckt_content* subckt_footer;
 subckt_header
     : (INLINE_SUBCKT | SUBCKT) ID node_list? NL+;
 subckt_content
     : netlist_entity;
 subckt_footer
-    : SUBCKT_END ID? (NL* | EOF);
+    : SUBCKT_END ID? (NL+ | EOF);
 
 // ============================================================================
 // Structural if-statement (if)
@@ -129,7 +135,7 @@ if_alternative
 if_body
     : (NL* OPEN_CURLY NL*)?
         (component | analysis | control | if_statement | NL)+
-      (NL* CLOSE_CURLY)? (NL* | EOF);
+      (NL* CLOSE_CURLY)? (NL+ | EOF);
 
 // ============================================================================
 // Analysis Statements
@@ -169,9 +175,9 @@ analysis
 // Syntax:
 //      Name ac <param>=<value> ...
 //      ac ac <param>=<value> ...  (when instance name is "ac")
-// 
+//
 ac
-    : (ID | AC)? AC parameter_list? (NL* | EOF)
+    : (ID | AC)? AC parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -179,9 +185,9 @@ ac
 // Syntax:
 //      Name ([node1] [node2]) acmatch <param>=<value> ...
 //      acmatch acmatch ... (when instance name is "acmatch")
-// 
+//
 acmatch
-    : (ID | ACMATCH)? node_list? ACMATCH parameter_list? (NL* | EOF)
+    : (ID | ACMATCH)? node_list? ACMATCH parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -189,9 +195,9 @@ acmatch
 // Syntax:
 //      Name dc parameter=value ...
 //      dc dc parameter=value ...  (when instance name is "dc")
-// 
+//
 dc
-    : (ID | DC)? DC parameter_list? (NL* | EOF)
+    : (ID | DC)? DC parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -199,9 +205,9 @@ dc
 // Syntax:
 //      Name [<node> <node>] dcmatch parameter=value ...
 //      dcmatch dcmatch ... (when instance name is "dcmatch")
-// 
+//
 dcmatch
-    : (ID | DCMATCH)? node_list? DCMATCH parameter_list? (NL* | EOF)
+    : (ID | DCMATCH)? node_list? DCMATCH parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -209,18 +215,18 @@ dcmatch
 // Syntax:
 //      Name [<node> <node>] envlp parameter=value ...
 //      envlp envlp ... (when instance name is "envlp")
-// 
+//
 envlp
-    : (ID | ENVLP)? node_list? ENVLP parameter_list? (NL* | EOF)
+    : (ID | ENVLP)? node_list? ENVLP parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
 // S-Parameter Analysis
 // Syntax:
 //      Name sp parameter=value ...
-// 
+//
 sp
-    : (ID | SP)? SP parameter_list? (NL* | EOF)
+    : (ID | SP)? SP parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -228,9 +234,9 @@ sp
 // Syntax:
 //      Name stb parameter=value ...
 //      stb stb ... (when instance name is "stb")
-// 
+//
 stb
-    : (ID | STB)? STB parameter_list? (NL* | EOF)
+    : (ID | STB)? STB parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -240,33 +246,33 @@ stb
 //          <statements
 //      }
 //      sweep sweep ... (when instance name is "sweep")
-// 
+//
 sweep
     : sweep_header sweep_content+ sweep_footer;
 sweep_header
-    : (ID | SWEEP)? SWEEP NL* parameter_list* OPEN_CURLY (NL* | EOF);
+    : (ID | SWEEP)? SWEEP NL* parameter_list* OPEN_CURLY (NL+ | EOF);
 sweep_content
     : netlist_entity;
 sweep_footer
-    : CLOSE_CURLY (NL* | EOF);
+    : CLOSE_CURLY (NL+ | EOF);
 
 // ------------------------------------
 // Time-Domain Reflectometer Analysis (tdr)
 // Syntax:
 //      Name tdr parameter=value ...
 //      tdr tdr ... (when instance name is "tdr")
-// 
+//
 tdr
-    : (ID | TDR)? TDR parameter_list? (NL* | EOF)
+    : (ID | TDR)? TDR parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
 // Transient Analysis (tran)
 // Syntax:
 //      Name tran parameter=value ...
-// 
+//
 tran
-    : (ID | TRAN)? TRAN parameter_list? (NL* | EOF)
+    : (ID | TRAN)? TRAN parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -274,9 +280,9 @@ tran
 // Syntax:
 //      Name [<node> <node>] xf parameter=value ...
 //      xf xf ... (when instance name is "xf")
-// 
+//
 xf
-    : (ID | XF)? node_list? XF parameter_list? (NL* | EOF)
+    : (ID | XF)? node_list? XF parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -284,9 +290,9 @@ xf
 // Syntax:
 //      Name [<node> <node>] pac parameter=value ...
 //      pac pac ... (when instance name is "pac")
-// 
+//
 pac
-    : (ID | PAC)? node_list? PAC parameter_list? (NL* | EOF)
+    : (ID | PAC)? node_list? PAC parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -294,9 +300,9 @@ pac
 // Syntax:
 //      Name [<node> <node>] pdisto parameter=value ...
 //      pdisto pdisto ... (when instance name is "pdisto")
-// 
+//
 pdisto
-    : (ID | PDISTO)? node_list? PDISTO parameter_list? (NL* | EOF)
+    : (ID | PDISTO)? node_list? PDISTO parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -304,9 +310,9 @@ pdisto
 // Syntax:
 //      Name [<node> <node>] ... pnoise parameter=value ...
 //      pnoise pnoise ... (when instance name is "pnoise")
-// 
+//
 pnoise
-    : (ID | PNOISE)? node_list? PNOISE parameter_list? (NL* | EOF)
+    : (ID | PNOISE)? node_list? PNOISE parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -314,9 +320,9 @@ pnoise
 // Syntax:
 //      Name psp parameter=value ...
 //      psp psp ... (when instance name is "psp")
-// 
+//
 psp
-    : (ID | PSP)? PSP parameter_list? (NL* | EOF)
+    : (ID | PSP)? PSP parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -324,9 +330,9 @@ psp
 // Syntax:
 //      Name [<node> <node>] pss parameter=value ...
 //      pss pss ... (when instance name is "pss")
-// 
+//
 pss
-    : (ID | PSS)? node_list? PSS parameter_list? (NL* | EOF)
+    : (ID | PSS)? node_list? PSS parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -334,9 +340,9 @@ pss
 // Syntax:
 //      Name [<node> <node>] ... pxf parameter=value ...
 //      pxf pxf ... (when instance name is "pxf")
-// 
+//
 pxf
-    : (ID | PXF)? node_list? PXF parameter_list? (NL* | EOF)
+    : (ID | PXF)? node_list? PXF parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -344,9 +350,9 @@ pxf
 // Syntax:
 //      Name ... pz parameter=value ...
 //      pz pz ... (when instance name is "pz")
-// 
+//
 pz
-    : (ID | PZ)? node_list? PZ parameter_list? (NL* | EOF)
+    : (ID | PZ)? node_list? PZ parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -354,9 +360,9 @@ pz
 // Syntax:
 //      Name qpac parameter=value ...
 //      qpac qpac ... (when instance name is "qpac")
-// 
+//
 qpac
-    : (ID | QPAC)? QPAC parameter_list? (NL* | EOF)
+    : (ID | QPAC)? QPAC parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -364,9 +370,9 @@ qpac
 // Syntax:
 //      Name [<node> <node>] qpnoise parameter=value ...
 //      qpnoise qpnoise ... (when instance name is "qpnoise")
-// 
+//
 qpnoise
-    : (ID | QPNOISE)? node_list? QPNOISE parameter_list? (NL* | EOF)
+    : (ID | QPNOISE)? node_list? QPNOISE parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -374,9 +380,9 @@ qpnoise
 // Syntax:
 //      Name qpsp parameter=value ...
 //      qpsp qpsp ... (when instance name is "qpsp")
-// 
+//
 qpsp
-    : (ID | QPSP)? QPSP parameter_list? (NL* | EOF)
+    : (ID | QPSP)? QPSP parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -384,9 +390,9 @@ qpsp
 // Syntax:
 //      Name (<node> <node>) ... qpss parameter=value ...
 //      qpss qpss ... (when instance name is "qpss")
-// 
-qpss 
-    : (ID | QPSS)? node_list? QPSS parameter_list? (NL* | EOF)
+//
+qpss
+    : (ID | QPSS)? node_list? QPSS parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -394,18 +400,18 @@ qpss
 // Syntax:
 //      Name [<node> <node>] qpxf parameter=value ...
 //      qpxf qpxf ... (when instance name is "qpxf")
-// 
+//
 qpxf
-    : (ID | QPXF)? node_list? QPXF parameter_list? (NL* | EOF)
+    : (ID | QPXF)? node_list? QPXF parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
 // Sensitivity Analyses (sens)
 // Syntax:
 //      sens [(output_variables_list)] [ to (design_parameters_list) ] [ for ( analyses_list ) ]
-// 
+//
 sens
-    : SENS sens_output_variables_list? (ID sens_design_parameters_list)? (ID sens_design_parameters_list)? (NL* | EOF);
+    : SENS sens_output_variables_list? (ID sens_design_parameters_list)? (ID sens_design_parameters_list)? (NL+ | EOF);
 sens_output_variables_list
     : OPEN_ROUND node_list+ CLOSE_ROUND;
 sens_design_parameters_list
@@ -421,26 +427,26 @@ sens_analyses_list
 //          export statements ...
 //      }
 //      montecarlo montecarlo ... (when instance name is "montecarlo")
-// 
+//
 montecarlo
     : montecarlo_header montecarlo_content+ montecarlo_export montecarlo_footer;
 montecarlo_header
-    : (ID | MONTECARLO) MONTECARLO NL* parameter_list* OPEN_CURLY (NL* | EOF);
+    : (ID | MONTECARLO) MONTECARLO NL* parameter_list* OPEN_CURLY (NL+ | EOF);
 montecarlo_content
     : netlist_entity;
 montecarlo_export
-    : EXPORT parameter_list (NL* | EOF);
+    : EXPORT parameter_list (NL+ | EOF);
 montecarlo_footer
-    : CLOSE_CURLY (NL* | EOF);
+    : CLOSE_CURLY (NL+ | EOF);
 
 // ------------------------------------
 // Noise Analysis (noise)
 // Syntax:
 //      Name [<node> <node>] noise parameter=value ...
 //      noise noise ... (when instance name is "noise")
-// 
+//
 noise
-    : (ID | NOISE) node_list? NOISE parameter_list? (NL* | EOF)
+    : (ID | NOISE) node_list? NOISE parameter_list? (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -448,9 +454,9 @@ noise
 // Syntax:
 //      Name checklimit parameter=value ...
 //      checklimit checklimit ... (when instance name is "checklimit")
-// 
+//
 checklimit
-    : (ID | CHECKLIMIT) CHECKLIMIT parameter_list? (NL* | EOF)
+    : (ID | CHECKLIMIT) CHECKLIMIT parameter_list? (NL+ | EOF)
     ;
 
 // ============================================================================
@@ -459,7 +465,7 @@ checklimit
 //      global <ground> <node> ...
 // ----------------------------------------------------------------------------
 global
-    : GLOBAL node_list (NL* | EOF);
+    : GLOBAL node_list (NL+ | EOF);
 
 // ============================================================================
 // Model Statements
@@ -467,7 +473,7 @@ global
 //      model name master [[param1=value1] ... [param2=value2 ]]
 // ----------------------------------------------------------------------------
 model
-    : MODEL model_name model_master parameter_assign* (NL* | EOF)
+    : MODEL model_name model_master parameter_assign* (NL+ | EOF)
     ;
 model_name
     : ID;
@@ -497,8 +503,8 @@ control
 //      Name alter <param>=<value> ...
 //
 alter
-    : ID ALTER parameter_list (NL* | EOF)
-    | ID ALTER (NL* | EOF)
+    : ID ALTER parameter_list (NL+ | EOF)
+    | ID ALTER (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -512,11 +518,11 @@ alter
 altergroup
     : altergroup_header global_declarations altergroup_content+ altergroup_footer;
 altergroup_header
-    : ID ALTERGROUP NL* OPEN_CURLY (NL* | EOF);
+    : ID ALTERGROUP NL* OPEN_CURLY (NL+ | EOF);
 altergroup_content
     : netlist_entity;
 altergroup_footer
-    : CLOSE_CURLY (NL* | EOF);
+    : CLOSE_CURLY (NL+ | EOF);
 
 // ------------------------------------
 // Assert Statement
@@ -530,8 +536,8 @@ altergroup_footer
 //          [ info= yes | no ]
 //
 assert_statement
-    : ID ASSERT parameter_assign parameter_list (NL* | EOF)
-    | ID ASSERT parameter_assign (NL* | EOF)
+    : ID ASSERT parameter_assign parameter_list (NL+ | EOF)
+    | ID ASSERT parameter_assign (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -540,7 +546,7 @@ assert_statement
 //      Name check <param>=<value> ...
 //
 check_statement
-    : ID CHECK parameter_assign (NL* | EOF);
+    : ID CHECK parameter_assign (NL+ | EOF);
 
 // ------------------------------------
 // Output Selections (save)
@@ -548,8 +554,8 @@ check_statement
 //      save <node|component|subckt>
 // ex: save 7 out OpAmp1.comp M1:currents D3:oppoint L1:1 R4:pwr
 save
-    : SAVE ID parameter_list (NL* | EOF)
-    | SAVE ID (NL* | EOF)
+    : SAVE ID parameter_list (NL+ | EOF)
+    | SAVE ID (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -557,8 +563,8 @@ save
 // Syntax:
 //      Name options <param>=<value> ...
 option
-    : ID OPTIONS parameter_list (NL* | EOF)
-    | ID OPTIONS (NL* | EOF)
+    : ID OPTIONS parameter_list (NL+ | EOF)
+    | ID OPTIONS (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -566,8 +572,8 @@ option
 // Syntax:
 //      Name set <param>=<value> ...
 set
-    : ID SET parameter_list (NL* | EOF)
-    | ID SET (NL* | EOF)
+    : ID SET parameter_list (NL+ | EOF)
+    | ID SET (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -575,8 +581,8 @@ set
 // Syntax:
 //      Name shell <param>=<value> ...
 shell
-    : ID SHELL parameter_list (NL* | EOF)
-    | ID SHELL (NL* | EOF)
+    : ID SHELL parameter_list (NL+ | EOF)
+    | ID SHELL (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -584,8 +590,8 @@ shell
 // Syntax:
 //      Name info <param>=<value> ...
 info
-    : ID INFO parameter_list (NL* | EOF)
-    | ID INFO (NL* | EOF)
+    : ID INFO parameter_list (NL+ | EOF)
+    | ID INFO (NL+ | EOF)
     ;
 
 // ------------------------------------
@@ -593,15 +599,15 @@ info
 // Syntax:
 //      nodeset <node | component | subcircuit>[:param]=value
 nodeset
-    : NODESET parameter_access? EQUAL expression (NL* | EOF);
+    : NODESET parameter_access? EQUAL expression (NL+ | EOF);
 
 // ------------------------------------
 // Initial conditions
 // Syntax:
 //      ic signalName=value …
 ic
-    : IC parameter_list (NL* | EOF)
-    | IC (NL* | EOF)
+    : IC parameter_list (NL+ | EOF)
+    | IC (NL+ | EOF)
     ;
 
 // ============================================================================
@@ -625,19 +631,19 @@ statistics_content
     | correlate
     | truncate;
 statistics_footer
-    : CLOSE_CURLY (NL* | EOF);
+    : CLOSE_CURLY (NL+ | EOF);
 process
-    : PROCESS NL*  OPEN_CURLY NL* statistics_content+ CLOSE_CURLY (NL* | EOF);
+    : PROCESS NL*  OPEN_CURLY NL* statistics_content+ CLOSE_CURLY (NL+ | EOF);
 mismatch
-    : MISMATCH NL* OPEN_CURLY NL* statistics_content+ CLOSE_CURLY (NL* | EOF);
+    : MISMATCH NL* OPEN_CURLY NL* statistics_content+ CLOSE_CURLY (NL+ | EOF);
 correlate
-    : CORRELATE ID EQUAL OPEN_SQUARE parameter_id+ CLOSE_SQUARE (NL* | EOF)
-    | CORRELATE (ID EQUAL OPEN_SQUARE parameter_id+ CLOSE_SQUARE)+ parameter_assign (NL* | EOF);
+    : CORRELATE ID EQUAL OPEN_SQUARE parameter_id+ CLOSE_SQUARE (NL+ | EOF)
+    | CORRELATE (ID EQUAL OPEN_SQUARE parameter_id+ CLOSE_SQUARE)+ parameter_assign (NL+ | EOF);
 truncate
-    : TRUNCATE parameter_assign (NL* | EOF);
+    : TRUNCATE parameter_assign (NL+ | EOF);
 vary
-    : VARY ID parameter_list (NL* | EOF)
-    | VARY ID (NL* | EOF)
+    : VARY ID parameter_list (NL+ | EOF)
+    | VARY ID (NL+ | EOF)
     ;
 
 // ============================================================================
@@ -657,40 +663,44 @@ reliability_content
     : reliability_control
     | netlist_entity;
 reliability_footer
-    : CLOSE_CURLY (NL* | EOF);
+    : CLOSE_CURLY (NL+ | EOF);
 reliability_control
-    : ID parameter_list (NL* | EOF);
+    : ID parameter_list (NL+ | EOF);
 
 // ============================================================================
 global_declarations
-    : PARAMETERS OPEN_ROUND parameter_list_item+ CLOSE_ROUND (NL* | EOF)
-    | PARAMETERS          parameter_list_item+           (NL* | EOF);
+    : PARAMETERS OPEN_ROUND parameter_list_item+ CLOSE_ROUND (NL+ | EOF)
+    | PARAMETERS          parameter_list_item+           (NL+ | EOF);
 
 // ============================================================================
 // COMPONENTS
+// Syntax:
+//      name [(]node1 ... nodeN[)] master [[param1=value1] ...]
+// Without parentheses the master is the last name before the first parameter;
+// the frontend tells it apart from the nodes.
 // ============================================================================
 component
-    : component_id node_list? component_master? component_attribute* (NL* | EOF);
+    : component_id component_connection component_attribute* (NL+ | EOF);
 component_id
     : ID;
+component_connection
+    : OPEN_ROUND node_list_item* CLOSE_ROUND component_master?
+    | component_term+
+    ;
+component_term
+    : node
+    | component_type
+    ;
 component_master
     : ID | component_type;
 component_attribute
-    : ( parameter_assign
-      | component_analysis
-      | component_value_list
-      | component_value
-      )+
+    : parameter_assign
+    | component_value_list
     ;
-component_value
-    : OPEN_CURLY? (STRING | expression) CLOSE_CURLY?;
 component_value_list
-    : ( PWL | SIN | SFFM | PULSE | WAVE | COEFFS ) EQUAL? OPEN_ROUND    (time_pair+ | expression+) CLOSE_ROUND
-    | ( PWL | SIN | SFFM | PULSE | WAVE | COEFFS ) EQUAL? OPEN_SQUARE (time_pair+ | expression+) CLOSE_SQUARE
-    | ( PWL | SIN | SFFM | PULSE | WAVE | COEFFS ) EQUAL? OPEN_CURLY  (time_pair+ | expression+) OPEN_CURLY;
-component_analysis
-    : (AC | DC) OPEN_CURLY expression? CLOSE_CURLY
-    | (AC | DC)            expression?;
+    : ( PWL | SIN | SFFM | PULSE | WAVE | COEFFS ) EQUAL? OPEN_ROUND  (array_item COMMA?)* CLOSE_ROUND
+    | ( PWL | SIN | SFFM | PULSE | WAVE | COEFFS ) EQUAL? OPEN_SQUARE (array_item COMMA?)* CLOSE_SQUARE
+    ;
 
 // ============================================================================
 node_list
@@ -708,44 +718,30 @@ node
     : (ID | NUMBER) (DOT node)?;
 
 // ============================================================================
+// Expressions, from the highest to the lowest precedence. Parentheses only group:
+// the backends print the parentheses that the precedence requires.
 expression
-    : expression_unary
-    | expression_function_call
-    | expression_scope
-    | expression_atom
-    | expression_pair
-    | expression expression_operator expression?
-    | expression QUESTION_MARK expression COLON expression;
-expression_unary
-    : (PLUS | MINUS) expression;
+    : OPEN_ROUND expression CLOSE_ROUND                                             # exprParen
+    | OPEN_CURLY expression CLOSE_CURLY                                             # exprParen
+    | APEX expression APEX                                                          # exprParen
+    | expression_function_call                                                      # exprCall
+    | <assoc=right> expression op=POWER_OPERATOR expression                         # exprBinary
+    | op=(PLUS | MINUS | EXCLAMATION_MARK) expression                               # exprUnary
+    | expression op=(STAR | SLASH | PERCENT) expression                             # exprBinary
+    | expression op=(PLUS | MINUS) expression                                       # exprBinary
+    | expression op=(BITWISE_SHIFT_LEFT | BITWISE_SHIFT_RIGHT) expression           # exprBinary
+    | expression op=(LESS_THAN | LESS_THAN_EQUAL | GREATER_THAN | GREATER_THAN_EQUAL) expression # exprBinary
+    | expression op=(LOGIC_EQUAL | LOGIC_NOT_EQUAL) expression                      # exprBinary
+    | expression op=LOGIC_BITWISE_AND expression                                    # exprBinary
+    | expression op=(CARET | LOGIC_XOR) expression                                  # exprBinary
+    | expression op=LOGIC_BITWISE_OR expression                                     # exprBinary
+    | expression op=(LOGIC_AND | AND) expression                                    # exprBinary
+    | expression op=(LOGIC_OR | OR) expression                                      # exprBinary
+    | <assoc=right> expression QUESTION_MARK expression COLON expression            # exprTernary
+    | expression_atom                                                               # exprAtom
+    ;
 expression_function_call
-    : ID OPEN_ROUND (expression COMMA?)+ CLOSE_ROUND;
-expression_pair
-    : expression_atom COMMA expression_atom;
-expression_scope
-    : (OPEN_ROUND | OPEN_CURLY | APEX) (expression COMMA?)+ (CLOSE_ROUND | CLOSE_CURLY | APEX);
-expression_operator
-    // : EQUAL // This is now handled by parameter_assign, removing ambiguity
-    
-    : PLUS | MINUS | STAR | SLASH
-
-    | LOGIC_AND | LOGIC_BITWISE_AND
-    | LOGIC_OR  | LOGIC_BITWISE_OR
-
-    | LOGIC_EQUAL | LOGIC_NOT_EQUAL
-
-    | LOGIC_XOR
-
-    | LESS_THAN    | LESS_THAN_EQUAL
-    | GREATER_THAN | GREATER_THAN_EQUAL
-
-    | EXCLAMATION_MARK
-
-    | BITWISE_SHIFT_LEFT | BITWISE_SHIFT_RIGHT
-
-    | POWER_OPERATOR | CARET
-
-    | PERCENT;
+    : ID OPEN_ROUND (expression COMMA?)* CLOSE_ROUND;
 expression_atom
     : NUMBER
     | ID
@@ -763,21 +759,26 @@ parameter_list_item
     | parameter_id EQUAL expression
     | parameter_id EQUAL filepath
     | parameter_id;
+// Array elements are separated by blanks, so an element is a signed atom or a
+// parenthesised expression: `[0 -1]` holds two elements, not the difference 0-1.
 array_expression
-    : OPEN_SQUARE array_item* CLOSE_SQUARE;
+    : OPEN_SQUARE (array_item COMMA?)* CLOSE_SQUARE;
 array_item
-    : NUMBER
-    | ID
+    : (PLUS | MINUS)? ( NUMBER
+                      | ID
+                      | PERCENTAGE
+                      | keyword
+                      | analysis_type
+                      | component_type )
     | STRING
-    | PERCENTAGE
-    | keyword
-    | analysis_type
-    | component_type;
+    | OPEN_ROUND expression CLOSE_ROUND
+    ;
 parameter_assign
-    : parameter_id EQUAL expression
+    : parameter_id EQUAL array_expression
+    | parameter_id EQUAL expression
     | parameter_id EQUAL filepath;
 parameter_id
-    : (ID | SECTION | DC | SAVE | DELAY | PORTS) (COLON ID)*;
+    : (ID | keyword | analysis_type | component_type | SECTION | SAVE) (COLON ID)*;
 parameter_access
     : COLON (ID | NUMBER);
 
@@ -809,128 +810,6 @@ filepath_element
     | MINUS  filepath_element
     | DOLLAR filepath_element
     ;
-
-/*
-// ----------------------------------------------------------------------------
-// Start with the parser.
-// ----------------------------------------------------------------------------
-netlist        : netlist_title? lang_any? ( netlist_entity | (NL* | EOF) )+ EOF;
-netlist_title  : ID+ (NL* | EOF);
-netlist_entity :
-               
-               
-               | parameter_list //TODO
-               | analogmodel
-               | if_statement
-               | component
-               ;
-
-
-//keyword eldo ?
-
-// ----------------------------------------------------------------------------
-// .VERILOG
-// ----------------------------------------------------------------------------
-//verilog
-//	: VERILOG verilog_option? filepath;
-//verilog_option
-//	: OPT_WORK ID;
-
-// ----------------------------------------------------------------------------
-// Parameters
-// ----------------------------------------------------------------------------
-// param
-//	: (PARAM | PARAMS) parameter_list?;
-
-// ----------------------------------------------------------------------------
-// Plot
-// ----------------------------------------------------------------------------
-//plot
-//    : PLOT plot_analysis? (display_option)+;
-//plot_analysis
-//	: DC | KEY_AC | KEY_TRAN | KEY_NOISE;
-
-// ----------------------------------------------------------------------------
-// FFILE
-// ----------------------------------------------------------------------------
-//ffile
-//	: FFILE ffile_tabulation filepath ffile_unit? ffile_storage_format?;
-//ffile_tabulation
-//	: ID;
-//ffile_unit
-//	: ID;//FREQUENCY;
-//ffile_storage_format
-//	: ID;
-
-// ----------------------------------------------------------------------------
-// .PROBE
-// Writes simulation results of specified signals to binary output files (.wdb).
-// ----------------------------------------------------------------------------
-//probe
-//	: PROBE probe_analysis? (probe_probed_values)*;
-//probe_analysis
-//	: DC | AC | TRAN | NOISE;
-//probe_probed_values
-//	: ID
-//	| ID OPEN_ROUND (node_pair | node) CLOSE_ROUND;
-
-// ----------------------------------------------------------------------------
-// Option
-// ----------------------------------------------------------------------------
-//option
-//    : OPTION (ID | parameter_assign)+;
-
-// ----------------------------------------------------------------------------
-// Extract
-// ----------------------------------------------------------------------------
-//extract
-//    : EXTRACT (expression | parameter_assign)+;
-
-// ----------------------------------------------------------------------------
-// Defwave
-// ----------------------------------------------------------------------------
-//defwave
-//    : DEFWAVE (ID | parameter_assign)+;
-
-// ----------------------------------------------------------------------------
-// Checkpoint
-// ----------------------------------------------------------------------------
-//checkpoint
-//    : CHECKPOINT;// TODO
-
-// ----------------------------------------------------------------------------
-// IF
-// ----------------------------------------------------------------------------
-//if
-//    : IF;// TODO
-
-// ----------------------------------------------------------------------------
-// OP Operating Points
-// ----------------------------------------------------------------------------
-//op
-//	: OP time_point+;
-
-// ----------------------------------------------------------------------------
-// Display option
-// ----------------------------------------------------------------------------
-//display_option
-//	: ID OPEN_ROUND (node_pair | node) CLOSE_ROUND;
-
-
-// ----------------------------------------------------------------------------
-// User defined functions
-// ----------------------------------------------------------------------------
-user_function
-    : REAL ID OPEN_ROUND (user_function_args)? CLOSE_ROUND NL* OPEN_CURLY  NL* (user_function_body)? NL* CLOSE_CURLY;
-
-user_function_args
-    : REAL ID
-    | user_function_args COMMA user_function_args ;
-
-user_function_body
-    : RETURN expression SEMICOLON? ;
-
- */
 
 keyword
     : ALTER

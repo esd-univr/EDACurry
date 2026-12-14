@@ -10,6 +10,10 @@ channels { COMMENTS }
 // ---------------------------------------------------------------------------
 BLOCK_COMMENT  : '/*' .*? '*/'          -> channel(COMMENTS);
 LINE_COMMENT   : '//' ~[\r\n]*          -> channel(COMMENTS);
+// A '*' opens a comment only as the first non-blank character of a line. Anywhere
+// else it is the multiplication operator: treating every '*' as the start of a
+// comment silently dropped the rest of the line, so `w=2*wn l=ln m=1` became `w=2`.
+STAR_COMMENT   : {getCharPositionInLine() == 0}? [ \t]* '*' ~[\r\n]* -> channel(COMMENTS);
 
 // ----------------------------------------------------------------------------
 // BEGIN OF LINE KEYWORDS
@@ -276,16 +280,21 @@ ARROW               : MINUS GREATER_THAN;
 // The order of these rules is critical for the lexer.
 // ----------------------------------------------------------------------------
 
+// A number may start or end with the decimal point (`.5`, `5.`) and may be followed
+// by a scale factor, possibly with trailing unit letters, or by `%`.
 NUMBER
-  : DIGIT+ ('.' DIGIT+)? ([eE][+\-]? DIGIT+)? LETTER? LETTER? LETTER? LETTER?
+  : ( DIGIT+ ('.' DIGIT*)? | '.' DIGIT+ ) ([eE][+\-]? DIGIT+)? ( LETTER (LETTER (LETTER LETTER?)?)? | '%' )?
   ;
 
-// An identifier must start with a letter or underscore.
+// An identifier must start with a letter, an underscore or an escaped character.
 // It cannot match something that has already been matched as a NUMBER.
-// Supports hierarchical identifiers like i_vref1:fb (instance:pin)
+// Supports hierarchical identifiers like i_vref1:fb (instance:pin) and I0.M1.
+// Operators (`+ - / < >`) are not part of identifiers, otherwise `wn+1u` or `a/b`
+// would be read as a single name; Spectre escapes such characters with a backslash
+// (`net\<3\>`), and bus indexes such as `net<3>` or `bus<7:0>` are still accepted.
 // Note: [ and ] are excluded to allow array syntax
 ID
-    : (LETTER | '_') (LETTER | DIGIT | '_' | '$' | '`' | '/' | '<' | '>' | '!' | '.' | '-' | '+' | ':')*
+    : (LETTER | '_' | ESCAPED_CHAR) (LETTER | DIGIT | '_' | '$' | '`' | '!' | '.' | ':' | ESCAPED_CHAR | BUS_INDEX)*
     ;
 
 STRING
@@ -301,6 +310,8 @@ fragment HEX_CHAR   : [0-9a-fA-F];
 fragment EXP        : ('E' | 'e') ('+' | '-')? DIGITS;
 fragment SI_SUFFIX  : ('T'|'t'|'G'|'g'|'M'|'m'|'K'|'k'|'U'|'u'|'N'|'n'|'P'|'p'|'F'|'f');
 fragment LETTER     : [a-zA-Z];
+fragment ESCAPED_CHAR : '\\' ~[ \t\r\n];
+fragment BUS_INDEX  : '<' DIGIT+ (':' DIGIT+)? '>';
 
 // The following rules are kept for PERCENTAGE and COMPLEX, which may be used elsewhere.
 fragment INT        : DIGITS [Ll]? LETTER?;
@@ -316,10 +327,10 @@ COMPLEX             : INT 'i' | FLOAT 'i' ;
 // ----------------------------------------------------------------------------
 WS : [ \t]+ -> channel(HIDDEN) ;
 NL : [\r\n]+ ;
+// Line continuations: a backslash at the end of the line, or a SPICE-style `+` at
+// the start of the next one. Comments are handled by the rules at the top.
 CNL
   : (BACKSLASH NL
     | (NL (WS)? PLUS)
-    | '*' ~[\r\n]*      // Existing comment style
-    | '//' ~[\r\n]*     // Also allow // comment style
     )
     -> skip;

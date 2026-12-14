@@ -7,10 +7,21 @@
 #pragma once
 
 #include "edacurry/features/visitable_object.hpp"
+#include "edacurry/enums.hpp"
+#include "edacurry/structure/value.hpp"
 #include "indented_stream.hpp"
+
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace edacurry::backend
 {
+/// @brief Writes a netlist in Eldo syntax, whatever dialect it was read from.
+/// @details A tree read from Spectre is translated: SPICE letters added to the names
+/// where needed (recorded in getRenames()), Spectre sources and controlled sources
+/// rewritten in SPICE syntax, expressions quoted; what has no Eldo counterpart becomes
+/// a comment and a warning.
 class EldoBackend : public features::BaseVisitor {
 public:
     EldoBackend();
@@ -43,8 +54,34 @@ public:
         return ss.str();
     }
 
+    /// @brief Warnings about what could not be translated.
+    std::vector<std::string> getWarnings() const
+    {
+        return warnings;
+    }
+
+    /// @brief Instances written under another name (original, written), e.g. (I0, XI0).
+    std::vector<std::pair<std::string, std::string>> getRenames() const
+    {
+        return renames;
+    }
+
 private:
     IndentedStream ss;
+    std::vector<std::string> warnings;
+    std::vector<std::pair<std::string, std::string>> renames;
+    /// @brief Set while writing a value that SPICE must read as one token.
+    bool quote_compound = false;
+
+    void warn(const std::string &message);
+    void writeValue(const std::shared_ptr<structure::Value> &value);
+    void writeSourceArgument(const std::shared_ptr<structure::Value> &value);
+    void writeComment(const std::shared_ptr<structure::Object> &object, const std::string &reason);
+    int writeComponentAsIs(const std::shared_ptr<structure::Component> &e);
+    void writeSpectreSource(const std::shared_ptr<structure::Component> &e);
+    void writeSpectreControlled(const std::shared_ptr<structure::Component> &e, DeviceType type);
+    int writeSpectreAnalysis(const std::shared_ptr<structure::Analysis> &e);
+    int writeSpectreModel(const std::shared_ptr<structure::Model> &e);
 };
 
 std::string write_eldo(const std::shared_ptr<structure::Object> &object);

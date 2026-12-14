@@ -14,6 +14,9 @@
 #include "antlr4parser/ELDOLexer.h"
 
 #include <cctype>
+#include <cmath>
+#include <regex>
+#include <type_traits>
 
 using antlrcpp::Any;
 
@@ -89,17 +92,27 @@ std::shared_ptr<structure::Number<T>> to_number(antlr4::tree::TerminalNode *ctx)
     // than dereferencing null.
     if (ctx == nullptr)
         return factory.number<T>(T(0));
-    std::stringstream ss;
-    ss << ctx->toString();
+    const std::string text = ctx->toString();
+    std::stringstream ss(text);
     T value;
     ss >> value;
+    // The digits of the number: what follows them is the scale factor and the unit.
+    const std::string digits = ss.eof() ? text : text.substr(0, static_cast<std::size_t>(ss.tellg()));
     // Apply the scaling factor if the value is followed by one, and keep whatever
     // text is left over as the unit. Only the characters that actually formed the
     // scale factor are consumed, so `1ohm` keeps `ohm` and does not lose the `o`.
     std::string suffix;
     ss >> suffix;
-    std::size_t length = 0;
-    value *= to_scaling_factor(suffix, length);
+    std::size_t length  = 0;
+    const double factor = to_scaling_factor(suffix, length);
+    if constexpr (std::is_floating_point_v<T>) {
+        // The factor goes into the decimal exponent, so the value is rounded once:
+        // `100u` is the double nearest to 1e-4, while 100 * 1e-6 is not.
+        if (length > 0)
+            value = static_cast<T>(utility::scale_decimal(digits, static_cast<int>(std::lround(std::log10(factor)))));
+    } else {
+        value *= factor;
+    }
     return factory.number<T>(value, suffix.substr(length));
 }
 
@@ -1337,6 +1350,11 @@ Any ELDOFrontend::visitConnect(ELDOParser::ConnectContext *ctx)
 
 Any ELDOFrontend::visitGlobal_declarations(ELDOParser::Global_declarationsContext *ctx)
 {
+    // A `.param` in the body of a subcircuit defines local parameters, which an
+    // instance cannot override: they are kept apart from those of the `.subckt` line
+    // (Subckt::parameters), otherwise no backend could write either kind back.
+    if (utility::to<structure::Subckt>(this->back()))
+        return this->advance_visit(ctx, _factory.control("", ctrl_param));
     return visitChildren(ctx);
 }
 
@@ -1363,10 +1381,46 @@ Any ELDOFrontend::visitComponent_attribute(ELDOParser::Component_attributeContex
     return visitChildren(ctx);
 }
 
+/// @brief Keeps an expression written between apexes, such as `'2*wn'`, as an expression.
+/// @details The factory strips the apexes of strings and names, so `w='2*wn'` used to
+/// become the name `2*wn`, which no backend could write as an expression (ngspice needs
+/// it in braces, Eldo in apexes). The text between the apexes is kept as it is, in a list
+/// delimited by apexes: Eldo writes it back as `'2*wn'`, ngspice as `{2*wn}` and Spectre
+/// as `2*wn`. The text is not parsed, so it keeps exactly the meaning it had. A single
+/// value (`'400n'`, `'wn'`) is left as it was, so that it is written exactly as before.
+/// @param quoted the token, apexes included.
+/// @return the list holding the expression, or null for a single value.
+static std::shared_ptr<structure::Value> apex_expression(const std::string &quoted)
+{
+    if ((quoted.size() < 3) || (quoted.front() != '\'') || (quoted.back() != '\''))
+        return nullptr;
+    const std::string text = utility::trim(quoted.substr(1, quoted.size() - 2), " \t");
+    static const std::regex number(R"(^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?[A-Za-z]*$)");
+    static const std::regex name(R"(^[A-Za-z_][A-Za-z0-9_.$!#@:]*$)");
+    if (text.empty() || std::regex_match(text, number) || std::regex_match(text, name))
+        return nullptr;
+    Factory factory;
+    // `'{vref}'`, as Virtuoso writes the values of a source for HSPICE: the braces
+    // already delimit the expression. Kept as a list in braces, which Eldo and ngspice
+    // write `{vref}` as before, and Spectre `(vref)`.
+    if ((text.size() > 2) && (text.front() == '{') && (text.back() == '}') &&
+        (text.find_first_of("{}", 1) == text.size() - 1)) {
+        auto list = factory.valueList(dlm_curly);
+        list->values.push_back(factory.identifier(utility::trim(text.substr(1, text.size() - 2), " \t")));
+        return list;
+    }
+    auto list = factory.valueList(dlm_apex);
+    list->values.push_back(factory.identifier(text));
+    return list;
+}
+
 Any ELDOFrontend::visitComponent_value(ELDOParser::Component_valueContext *ctx)
 {
     if (ctx->STRING()) {
-        this->add_to_parent(_factory.parameter(nullptr, _factory.string(to_text(ctx->STRING())), param_assign, false));
+        auto expression = apex_expression(to_text(ctx->STRING()));
+        this->add_to_parent(_factory.parameter(
+            nullptr, expression ? expression : std::shared_ptr<structure::Value>(_factory.string(to_text(ctx->STRING()))),
+            param_assign, false));
     }
     return visitChildren(ctx);
 }
@@ -1380,7 +1434,12 @@ Any ELDOFrontend::visitComponent_parameter_list(ELDOParser::Component_parameter_
 
 Any ELDOFrontend::visitComponent_analysis(ELDOParser::Component_analysisContext *ctx)
 {
-    return visitChildren(ctx);
+    // `DC 1.8` and `AC 1` of a source: keep the keyword with its value. Visiting only
+    // the expression dropped the keyword, and `V1 a 0 DC 1.8 AC 1` was written back
+    // as `V1 a 0 1.8 1`.
+    const std::string keyword = ctx->DC() ? to_text(ctx->DC()) : to_text(ctx->AC());
+    auto parameter            = _factory.parameter(_factory.identifier(keyword), nullptr, param_no_equal, false);
+    return this->advance_visit(ctx, parameter);
 }
 
 Any ELDOFrontend::visitComponent_positional_keywork(ELDOParser::Component_positional_keyworkContext *ctx)
@@ -1467,6 +1526,7 @@ Any ELDOFrontend::visitResistor(ELDOParser::ResistorContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->RESISTOR()));
+    component->setDeviceType(dev_resistor);
     if (ctx->ID()) {
         component->setMaster(to_text(ctx->ID()));
     }
@@ -1477,6 +1537,7 @@ Any ELDOFrontend::visitCapacitor(ELDOParser::CapacitorContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->CAPACITOR()));
+    component->setDeviceType(dev_capacitor);
     if (ctx->ID()) {
         component->setMaster(to_text(ctx->ID()));
     }
@@ -1487,6 +1548,7 @@ Any ELDOFrontend::visitInductor(ELDOParser::InductorContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->INDUCTOR()));
+    component->setDeviceType(dev_inductor);
     return visitChildren(ctx);
 }
 
@@ -1494,6 +1556,7 @@ Any ELDOFrontend::visitCoupled_inductor(ELDOParser::Coupled_inductorContext *ctx
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->COUPLED_INDUCTOR()));
+    component->setDeviceType(dev_mutual_inductor);
     component->parameters.push_back(
         _factory.parameter(
             _factory.identifier("Lyy"),
@@ -1511,6 +1574,7 @@ Any ELDOFrontend::visitDiffusion_resistor(ELDOParser::Diffusion_resistorContext 
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->DIFFUSION_RESISTOR()));
+    component->setDeviceType(dev_other);
     component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
 }
@@ -1519,6 +1583,7 @@ Any ELDOFrontend::visitTransmission_line(ELDOParser::Transmission_lineContext *c
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->TRANSMISSION_LINE()));
+    component->setDeviceType(dev_tline);
     return visitChildren(ctx);
 }
 
@@ -1526,6 +1591,7 @@ Any ELDOFrontend::visitLossy_transmission_line(ELDOParser::Lossy_transmission_li
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->LOSSY_TRANSMISSION_LINE()));
+    component->setDeviceType(dev_other);
     return visitChildren(ctx);
 }
 
@@ -1533,6 +1599,7 @@ Any ELDOFrontend::visitLtl_w_model(ELDOParser::Ltl_w_modelContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->LTL_W_MODEL()));
+    component->setDeviceType(dev_other);
     return visitChildren(ctx);
 }
 
@@ -1540,6 +1607,7 @@ Any ELDOFrontend::visitLtl_u_model(ELDOParser::Ltl_u_modelContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->LTL_U_MODEL()));
+    component->setDeviceType(dev_other);
     return visitChildren(ctx);
 }
 
@@ -1547,6 +1615,7 @@ Any ELDOFrontend::visitJunction_diode(ELDOParser::Junction_diodeContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->JUNCTION_DIODE()));
+    component->setDeviceType(dev_diode);
     return visitChildren(ctx);
 }
 
@@ -1554,6 +1623,7 @@ Any ELDOFrontend::visitBjt(ELDOParser::BjtContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->BJT()));
+    component->setDeviceType(dev_bjt);
     //component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
 }
@@ -1562,6 +1632,7 @@ Any ELDOFrontend::visitJfet(ELDOParser::JfetContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->JFET()));
+    component->setDeviceType(dev_jfet);
     component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
 }
@@ -1570,6 +1641,7 @@ Any ELDOFrontend::visitMosfet(ELDOParser::MosfetContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->MOSFET()));
+    component->setDeviceType(dev_mosfet);
     component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
 }
@@ -1578,6 +1650,7 @@ Any ELDOFrontend::visitSubckt_instance(ELDOParser::Subckt_instanceContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->SUBCK_INSTANCE()));
+    component->setDeviceType(dev_subckt_instance);
     component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
 }
@@ -1586,6 +1659,7 @@ Any ELDOFrontend::visitIvsource(ELDOParser::IvsourceContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->IVSOURCE()));
+    component->setDeviceType(dev_vsource);
     return visitChildren(ctx);
 }
 
@@ -1593,6 +1667,7 @@ Any ELDOFrontend::visitIcsource(ELDOParser::IcsourceContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->ICSOURCE()));
+    component->setDeviceType(dev_isource);
     return visitChildren(ctx);
 }
 
@@ -1600,6 +1675,7 @@ Any ELDOFrontend::visitVcvs(ELDOParser::VcvsContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->VCVS()));
+    component->setDeviceType(dev_vcvs);
     return visitChildren(ctx);
 }
 
@@ -1607,6 +1683,7 @@ Any ELDOFrontend::visitCccs(ELDOParser::CccsContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->CCCS()));
+    component->setDeviceType(dev_cccs);
     return visitChildren(ctx);
 }
 
@@ -1614,6 +1691,7 @@ Any ELDOFrontend::visitVccs(ELDOParser::VccsContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->VCCS()));
+    component->setDeviceType(dev_vccs);
     return visitChildren(ctx);
 }
 
@@ -1621,6 +1699,7 @@ Any ELDOFrontend::visitCcvs(ELDOParser::CcvsContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->CCVS()));
+    component->setDeviceType(dev_ccvs);
     return visitChildren(ctx);
 }
 
@@ -1628,6 +1707,7 @@ Any ELDOFrontend::visitNoise_function(ELDOParser::Noise_functionContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->NOISE()));
+    component->setDeviceType(dev_other);
     return visitChildren(ctx);
 }
 
@@ -1635,6 +1715,7 @@ Any ELDOFrontend::visitSw(ELDOParser::SwContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->SW()));
+    component->setDeviceType(dev_switch);
     if (ctx->ID())
         component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
@@ -1644,6 +1725,7 @@ Any ELDOFrontend::visitOperational_amplifier(ELDOParser::Operational_amplifierCo
 {
     auto component = utility::to_check<structure::Component>(this->back());
     component->setName(to_text(ctx->OPA()));
+    component->setDeviceType(dev_other);
     if (ctx->ID())
         component->setMaster(to_text(ctx->ID()));
     return visitChildren(ctx);
@@ -1652,6 +1734,7 @@ Any ELDOFrontend::visitOperational_amplifier(ELDOParser::Operational_amplifierCo
 Any ELDOFrontend::visitTwo_input_gate(ELDOParser::Two_input_gateContext *ctx)
 {
     auto component = utility::to_check<structure::Component>(this->back());
+    component->setDeviceType(dev_other);
     if (ctx->DIG_NAND())
         component->setName(to_text(ctx->DIG_NAND()));
     if (ctx->DIG_AND())
@@ -1700,7 +1783,289 @@ Any ELDOFrontend::visitExpression(ELDOParser::ExpressionContext *ctx)
 
 Any ELDOFrontend::visitExpression_unary(ELDOParser::Expression_unaryContext *ctx)
 {
-    return this->advance_visit(ctx, _factory.expressionUnary(ctx->PLUS() ? op_plus : op_minus, nullptr));
+    auto unary = _factory.expressionUnary(ctx->PLUS() ? op_plus : op_minus, nullptr);
+    // A sign right after an operand, either attached to it (`t-25`) or followed by a
+    // blank (`t - 25`), is a subtraction that the grammar read as the sign of a new list
+    // item; a sign after a blank and attached to its value (`1n -1`) is a sign.
+    antlr4::Token *sign = ctx->getStart();
+    const size_t index  = sign->getTokenIndex();
+    if ((index > 0) && (index + 1 < tokens.size())) {
+        antlr4::Token *previous = tokens.get(index - 1);
+        antlr4::Token *next     = tokens.get(index + 1);
+        const size_t type       = previous->getType();
+        const bool after_operand = (type == ELDOParser::ID) || (type == ELDOParser::NUMBER) || (type == ELDOParser::STRING) ||
+                                   (type == ELDOParser::PERCENTAGE) || (type == ELDOParser::CLOSE_ROUND) ||
+                                   (type == ELDOParser::CLOSE_CURLY) || (type == ELDOParser::CLOSE_SQUARE);
+        const bool blank_before = previous->getStopIndex() + 1 < sign->getStartIndex();
+        const bool blank_after  = sign->getStopIndex() + 1 < next->getStartIndex();
+        if (after_operand && (!blank_before || blank_after))
+            _binary_signs[unary.get()] = unary->getOperator();
+    }
+    return this->advance_visit(ctx, unary);
+}
+
+/// @brief Tells whether the token before @p token ends an operand and touches @p token.
+/// @details The lexer reads `-25` as one signed number, so `(x-25)` is the list (x, -25):
+/// a signed number that touches the operand before it is a subtraction.
+static bool touches_operand(antlr4::CommonTokenStream &tokens, antlr4::Token *token)
+{
+    const size_t index = token->getTokenIndex();
+    if (index == 0)
+        return false;
+    antlr4::Token *previous = tokens.get(index - 1);
+    const size_t type       = previous->getType();
+    const bool after_operand = (type == ELDOParser::ID) || (type == ELDOParser::NUMBER) || (type == ELDOParser::STRING) ||
+                               (type == ELDOParser::PERCENTAGE) || (type == ELDOParser::CLOSE_ROUND) ||
+                               (type == ELDOParser::CLOSE_CURLY) || (type == ELDOParser::CLOSE_SQUARE);
+    return after_operand && (previous->getStopIndex() + 1 == token->getStartIndex());
+}
+
+namespace
+{
+using ValuePointer = std::shared_ptr<structure::Value>;
+
+/// @brief Rebuilds the expressions of a tree read by the Eldo grammar (see ELDOFrontend::normalizeExpressions()).
+class ExpressionNormalizer {
+public:
+    explicit ExpressionNormalizer(const std::map<const structure::Value *, Operator> &binary_signs)
+        : _binary_signs(binary_signs)
+    {
+    }
+
+    /// @brief Normalizes the values of the parameters of an object and of what it contains.
+    void object(const std::shared_ptr<structure::Object> &object)
+    {
+        if (auto circuit = utility::to<structure::Circuit>(object)) {
+            parameters(circuit->parameters);
+            for (const auto &child : circuit->content)
+                this->object(child);
+        } else if (auto subckt = utility::to<structure::Subckt>(object)) {
+            parameters(subckt->parameters);
+            for (const auto &child : subckt->content)
+                this->object(child);
+        } else if (auto scope = utility::to<structure::ControlScope>(object)) {
+            parameters(scope->parameters);
+            for (const auto &child : scope->content)
+                this->object(child);
+        } else if (auto library = utility::to<structure::LibraryDef>(object)) {
+            for (const auto &child : library->content)
+                this->object(child);
+        } else if (auto component = utility::to<structure::Component>(object)) {
+            parameters(component->parameters);
+        } else if (auto model = utility::to<structure::Model>(object)) {
+            parameters(model->parameters);
+        } else if (auto control = utility::to<structure::Control>(object)) {
+            parameters(control->parameters);
+        } else if (auto analysis = utility::to<structure::Analysis>(object)) {
+            parameters(analysis->parameters);
+        } else if (auto include = utility::to<structure::Include>(object)) {
+            parameters(include->parameters);
+        }
+    }
+
+private:
+    const std::map<const structure::Value *, Operator> &_binary_signs;
+    Factory _factory;
+
+    template <typename List>
+    void parameters(List &list)
+    {
+        for (const auto &parameter : list)
+            this->parameter(parameter);
+    }
+
+    void parameter(const std::shared_ptr<structure::Parameter> &parameter)
+    {
+        ValuePointer right = parameter->getRight();
+        if (!right)
+            return;
+        parameter->setRight(nullptr);
+        // The values of a source function (`PULSE(0 1 1n -1)`) are a list: none is a
+        // subtraction, whatever the blanks.
+        if (auto list = utility::to<structure::ValueList>(right); list && (parameter->getType() == param_list)) {
+            std::vector<ValuePointer> items(list->values.begin(), list->values.end());
+            list->values.clear();
+            for (const auto &item : items)
+                list->values.push_back(value(item));
+            parameter->setRight(list);
+            return;
+        }
+        parameter->setRight(value(right));
+    }
+
+    bool chained(const ValuePointer &value) const
+    {
+        auto expression = utility::to<structure::Expression>(value);
+        return expression && expression->getFirst() && expression->getSecond() &&
+               (operator_precedence(expression->getOperator()) > 0);
+    }
+
+    bool binary_sign(const ValuePointer &value) const
+    {
+        return value && _binary_signs.count(value.get());
+    }
+
+    /// @brief Splits a value whose sign is a subtraction (or an addition) into the operator
+    /// and the operand: `-25` into minus and 25. The operand is detached from the value.
+    ValuePointer operand_of_sign(const ValuePointer &value, Operator &op)
+    {
+        op = _binary_signs.at(value.get());
+        if (auto unary = utility::to<structure::ExpressionUnary>(value)) {
+            ValuePointer operand = unary->getValue();
+            unary->setValue(nullptr);
+            return operand;
+        }
+        if (auto number = utility::to<structure::Number<double>>(value))
+            return _factory.number<double>(std::abs(number->getValue()), number->getUnit());
+        return value;
+    }
+
+    /// @brief Detaches the operands and operators of a chain, in the order of the text.
+    void flatten(const ValuePointer &value, std::vector<ValuePointer> &operands, std::vector<Operator> &operators)
+    {
+        if (chained(value)) {
+            auto expression     = utility::to<structure::Expression>(value);
+            ValuePointer first  = expression->getFirst();
+            ValuePointer second = expression->getSecond();
+            expression->setFirst(nullptr);
+            expression->setSecond(nullptr);
+            flatten(first, operands, operators);
+            operators.push_back(expression->getOperator());
+            flatten(second, operands, operators);
+            return;
+        }
+        auto unary = utility::to<structure::ExpressionUnary>(value);
+        if (unary && chained(unary->getValue())) {
+            // `-x+y` was read as -(x+y): the sign belongs to the first operand.
+            ValuePointer operand = unary->getValue();
+            unary->setValue(nullptr);
+            const size_t first = operands.size();
+            flatten(operand, operands, operators);
+            ValuePointer head = operands[first];
+            operands[first]   = unary;
+            unary->setValue(head);
+            return;
+        }
+        operands.push_back(this->value(value));
+    }
+
+    /// @brief Builds the tree of a chain with the precedence and associativity of the operators.
+    ValuePointer build(std::vector<ValuePointer> &operands, const std::vector<Operator> &operators)
+    {
+        std::vector<ValuePointer> values{ operands[0] };
+        std::vector<Operator> pending;
+        auto reduce = [&]() {
+            ValuePointer right = values.back();
+            values.pop_back();
+            ValuePointer left = values.back();
+            values.pop_back();
+            values.push_back(_factory.expression(pending.back(), left, right));
+            pending.pop_back();
+        };
+        for (size_t i = 0; i < operators.size(); ++i) {
+            const int precedence = operator_precedence(operators[i]);
+            while (!pending.empty()) {
+                const int top = operator_precedence(pending.back());
+                // `**` groups from the right, the others from the left.
+                if ((top > precedence) || ((top == precedence) && (operators[i] != op_pow)))
+                    reduce();
+                else
+                    break;
+            }
+            pending.push_back(operators[i]);
+            values.push_back(operands[i + 1]);
+        }
+        while (!pending.empty())
+            reduce();
+        return values.back();
+    }
+
+    /// @brief Turns `t`, `-25` (two items) back into `t-25`.
+    std::vector<ValuePointer> merge(const std::vector<ValuePointer> &items)
+    {
+        std::vector<ValuePointer> merged;
+        for (const auto &item : items) {
+            if (!merged.empty() && binary_sign(item)) {
+                Operator op          = op_minus;
+                ValuePointer operand = operand_of_sign(item, op);
+                ValuePointer left    = merged.back();
+                merged.pop_back();
+                merged.push_back(_factory.expression(op, left, operand));
+            } else {
+                merged.push_back(item);
+            }
+        }
+        return merged;
+    }
+
+    ValuePointer value(const ValuePointer &value)
+    {
+        if (!value)
+            return value;
+        auto unary = utility::to<structure::ExpressionUnary>(value);
+        if (chained(value) || (unary && chained(unary->getValue()))) {
+            std::vector<ValuePointer> operands;
+            std::vector<Operator> operators;
+            flatten(value, operands, operators);
+            return build(operands, operators);
+        }
+        if (unary) {
+            ValuePointer operand = unary->getValue();
+            unary->setValue(nullptr);
+            unary->setValue(this->value(operand));
+            return value;
+        }
+        if (auto expression = utility::to<structure::Expression>(value)) {
+            ValuePointer first  = expression->getFirst();
+            ValuePointer second = expression->getSecond();
+            expression->setFirst(nullptr);
+            expression->setSecond(nullptr);
+            expression->setFirst(this->value(first));
+            expression->setSecond(this->value(second));
+            return value;
+        }
+        if (auto list = utility::to<structure::ValueList>(value)) {
+            std::vector<ValuePointer> items(list->values.begin(), list->values.end());
+            list->values.clear();
+            for (const auto &item : merge(items))
+                list->values.push_back(this->value(item));
+            return value;
+        }
+        if (auto call = utility::to<structure::FunctionCall>(value)) {
+            // The arguments: a positional argument that is a subtraction read as a
+            // sign joins the argument before it.
+            std::vector<std::shared_ptr<structure::Parameter>> arguments(call->parameters.begin(), call->parameters.end());
+            call->parameters.clear();
+            std::vector<std::shared_ptr<structure::Parameter>> kept;
+            for (const auto &argument : arguments) {
+                if (!kept.empty() && !argument->getLeft() && !kept.back()->getLeft() && kept.back()->getRight() &&
+                    binary_sign(argument->getRight())) {
+                    Operator op          = op_minus;
+                    ValuePointer signed_value = argument->getRight();
+                    argument->setRight(nullptr);
+                    ValuePointer operand = operand_of_sign(signed_value, op);
+                    ValuePointer left    = kept.back()->getRight();
+                    kept.back()->setRight(nullptr);
+                    kept.back()->setRight(_factory.expression(op, left, operand));
+                    continue;
+                }
+                kept.push_back(argument);
+            }
+            for (const auto &argument : kept) {
+                this->parameter(argument);
+                call->parameters.push_back(argument);
+            }
+            return value;
+        }
+        return value;
+    }
+};
+} // namespace
+
+void ELDOFrontend::normalizeExpressions()
+{
+    if (_root)
+        ExpressionNormalizer(_binary_signs).object(_root);
 }
 
 Any ELDOFrontend::visitExpression_function_call(ELDOParser::Expression_function_callContext *ctx)
@@ -1737,7 +2102,16 @@ Any ELDOFrontend::visitExpression_operator(ELDOParser::Expression_operatorContex
 Any ELDOFrontend::visitExpression_atom(ELDOParser::Expression_atomContext *ctx)
 {
     if (ctx->NUMBER()) {
-        return this->advance_visit(ctx, to_number<double>(ctx->NUMBER()));
+        auto number            = to_number<double>(ctx->NUMBER());
+        antlr4::Token *token   = ctx->NUMBER()->getSymbol();
+        const std::string text = token->getText();
+        if (!text.empty() && ((text[0] == '-') || (text[0] == '+')) && touches_operand(tokens, token))
+            _binary_signs[number.get()] = (text[0] == '-') ? op_minus : op_plus;
+        return this->advance_visit(ctx, number);
+    }
+    if (ctx->STRING()) {
+        if (auto expression = apex_expression(to_text(ctx->STRING())))
+            return this->advance_visit(ctx, expression);
     }
     return this->advance_visit(ctx, _factory.identifier(to_string(ctx)));
 }
@@ -2226,7 +2600,11 @@ std::string to_string(ELDOParser::NodeContext *ctx)
 
 std::shared_ptr<edacurry::structure::Object> parse_eldo(const std::string &path)
 {
-    std::string content = utility::read_file_without_cr(path);
+    return parse_eldo_string(utility::read_file_without_cr(path));
+}
+
+std::shared_ptr<edacurry::structure::Object> parse_eldo_string(const std::string &content)
+{
     antlr4::ANTLRInputStream input(content);
     edacurry::ELDOLexer lexer(&input);
     antlr4::CommonTokenStream tokens(&lexer);
@@ -2237,8 +2615,13 @@ std::shared_ptr<edacurry::structure::Object> parse_eldo(const std::string &path)
     edacurry::frontend::ELDOFrontend frontend(tokens);
     // Parse the circuit.
     parser.netlist()->accept(&frontend);
+    frontend.normalizeExpressions();
+    // Record the dialect, so that the backends know how the names were written.
+    auto root = frontend.getRoot();
+    if (auto circuit = utility::to<structure::Circuit>(root))
+        circuit->setNetlistType(net_eldo);
     // Return the object.
-    return frontend.getRoot();
+    return root;
 }
 
 } // namespace edacurry::frontend

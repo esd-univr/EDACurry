@@ -437,7 +437,8 @@ class Optimizer:
                         found_M = False
                         for parameter in parameters:
                             if parameter.type == edacurry.ParameterType.param_assign:
-                                if parameter.left.name.lower() == 'm':
+                                # A positional value (`R1 a b 1k`) has no name.
+                                if isinstance(parameter.left, edacurry.Identifier) and parameter.left.name.lower() == 'm':
                                     existing_m = ParamValueAnalyzer.get_param_info(parameter.right)
                                     base_m = int(existing_m) if existing_m is not None else 1
                                     parameter.right = edacurry.Double(base_m * eq_comp)

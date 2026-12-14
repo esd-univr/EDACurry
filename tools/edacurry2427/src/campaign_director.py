@@ -79,9 +79,10 @@ def _execute_simulation(slot_id: int, log_queue: mp.Queue, defect : DefectModel,
             print(warning)
         print("\n")
 
-    # Save the defected netlist alongside the original one to perform injection
-    path_name = circuit_path
-    defected_netlist = path_name.replace(raw_circuit_filename, f"@{defect_id}_{raw_circuit_filename}")
+    # Save the defected netlist next to the entry point, as a temporary file (name starting with @). Building its name by
+    # replacing the original file name inside the netlist path wrote over the netlist itself whenever that name did not
+    # occur in the path (e.g. a translated or renamed netlist).
+    defected_netlist = str(Path(entry_point_filename).parent / f"@{defect_id}_{Path(circuit_path).name}")
     try:
         with open (defected_netlist, "w") as file:
             print(f"[CampaignDirector::execute_simulation] Writing {defected_netlist}...")
@@ -101,17 +102,22 @@ def _execute_simulation(slot_id: int, log_queue: mp.Queue, defect : DefectModel,
         raise Exception(f"[CampaignDirector::execute_simulation] Unable to access entry point file content")
 
     index = 0
+    replaced = False
     while index < len(entry_point_content):
         line = "".join(entry_point_content[index].split())
         if f'.include"{raw_circuit_filename}"' in line or f'.inc"{raw_circuit_filename}"' in line:
             line = f'.include "{defected_netlist}"\n'
             entry_point_content[index] = line
+            replaced = True
             break
         index += 1
+    # Without the substitution the defect-free circuit would be simulated and the defect reported as undetected.
+    if not replaced:
+        raise Exception(f"[CampaignDirector::execute_simulation] {entry_point_filename} does not include \"{raw_circuit_filename}\": "
+                        f"the defected netlist cannot be simulated")
 
-    defected_entry_point_filename = entry_point_filename
-    raw_ep_filename = entry_point_filename.split("/")[-1].split(".")[0]
-    defected_entry_point_filename = defected_entry_point_filename.replace(raw_ep_filename, f"@{defect_id}_{raw_ep_filename}")
+    # Rename the file only: replacing its stem in the whole path also renamed a directory with the same name.
+    defected_entry_point_filename = str(Path(entry_point_filename).with_name(f"@{defect_id}_{Path(entry_point_filename).name}"))
     try:
         with open (defected_entry_point_filename, "w") as file:
             file.writelines(entry_point_content)
@@ -409,9 +415,8 @@ class CampaignDirector:
                 print(warning)
             print("\n")
 
-        circuit_path = self._circuit_path
-        circuit_name = circuit_path.split("/")[-1].split(".")[0]
-        circuit_path = circuit_path.replace(circuit_name, f"@golden_simulation_{circuit_name}")
+        # Temporary file next to the entry point (see _execute_simulation).
+        circuit_path = str(Path(self._entry_point_filename).parent / f"@golden_simulation_{Path(self._circuit_path).name}")
         try:
             with open(circuit_path, "w") as f:
                 f.write(ngspice_netlist)
@@ -428,17 +433,20 @@ class CampaignDirector:
             raise Exception(f"[CampaignDirector::run_golden_simulation] Unable to access entry point file content")
 
         index = 0
+        replaced = False
         while index < len(entry_point_content):
             line = "".join(entry_point_content[index].split())
             if f'.include"{self._raw_circuit_filename}"' in line or f'.inc"{self._raw_circuit_filename}"' in line:
                 line = f'.include "{circuit_path}"\n'
                 entry_point_content[index] = line
+                replaced = True
                 break
             index += 1
+        if not replaced:
+            raise Exception(f"[CampaignDirector::run_golden_simulation] {self._entry_point_filename} does not include "
+                            f"\"{self._raw_circuit_filename}\": the golden simulation would not use the netlist under test")
 
-        entry_point = self._entry_point_filename
-        raw_ep_filename = entry_point.split("/")[-1].split(".")[0]
-        entry_point = entry_point.replace(raw_ep_filename, f"@golden_simulation_{raw_ep_filename}")
+        entry_point = str(Path(self._entry_point_filename).with_name(f"@golden_simulation_{Path(self._entry_point_filename).name}"))
         try:
             with open(entry_point, "w") as file:
                 file.writelines(entry_point_content)

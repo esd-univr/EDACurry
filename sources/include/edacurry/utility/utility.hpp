@@ -105,6 +105,24 @@ inline std::string get_indent(unsigned int level, unsigned int tab_size = 4, cha
 /// @return **false** if the source does not start with the prefix, give all the conditions.
 bool starts_with(const std::string &source, const std::string &prefix, bool sensitive = false, int n = -1);
 
+/// @brief Writes a number as text that reads back as exactly the same value.
+/// @details It gives the same text as `std::ostream << value` (six significant digits)
+/// whenever that text reads back as the same number, so existing netlists are written
+/// as before; otherwise it adds the digits needed, up to 17. Plain `<<` turned
+/// 1.23456789k into 1234.57.
+/// @param value the number.
+/// @return The text of the number.
+std::string format_double(double value);
+
+/// @brief Reads a decimal number and multiplies it by 10^exponent, rounding once.
+/// @details This is how a scale factor is applied: `100u` is read as 100e-6, which
+/// is the double nearest to 1e-4. Multiplying 100 by 1e-6 rounds twice and gives
+/// 9.999999999999999e-05, which would then appear in every netlist written.
+/// @param number   the digits of the number, with optional fraction and exponent (e.g. 1.5e3).
+/// @param exponent the power of ten of the scale factor (e.g. -6 for `u`).
+/// @return the scaled value.
+double scale_decimal(const std::string &number, int exponent);
+
 /// @brief Find and Replace all sub-strings.
 /// @param data        the source data which **will be changed**.
 /// @param to_search   the string to replace.

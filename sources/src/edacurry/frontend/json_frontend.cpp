@@ -9,6 +9,7 @@
 
 #include "edacurry/utility/typename_specializations.hpp"
 #include "edacurry/classes.hpp"
+#include "edacurry/structure/relink.hpp"
 
 template <typename Base, typename Derived>
 static inline bool try_to_read(const json::jnode_t &lhs, std::shared_ptr<Base> &rhs)
@@ -199,6 +200,11 @@ const json::jnode_t &operator>>(const json::jnode_t &lhs, std::shared_ptr<edacur
         rhs->setName(str);
         lhs["title"] >> str;
         rhs->setTitle(str);
+        // Absent in files written by older versions.
+        if (lhs.has_property("netlist_type")) {
+            lhs["netlist_type"] >> str;
+            rhs->setNetlistType(edacurry::plain_string_to_netlist_type(str));
+        }
         lhs["nodes"] >> rhs->nodes;
         lhs["parameters"] >> rhs->parameters;
         lhs["content"] >> rhs->content;
@@ -218,6 +224,11 @@ const json::jnode_t &operator>>(const json::jnode_t &lhs, std::shared_ptr<edacur
         rhs->setName(str);
         lhs["master"] >> str;
         rhs->setMaster(str);
+        // Absent in files written by older versions.
+        if (lhs.has_property("device_type")) {
+            lhs["device_type"] >> str;
+            rhs->setDeviceType(edacurry::plain_string_to_device_type(str));
+        }
         lhs["nodes"] >> rhs->nodes;
         lhs["parameters"] >> rhs->parameters;
     }
@@ -514,6 +525,8 @@ std::shared_ptr<edacurry::structure::Object> parse_json(const std::string &path)
     // Turn json to edacurry.
     std::shared_ptr<structure::Object> object = nullptr;
     jnode >> object;
+    // The objects are built without the Factory: give them their owners and parents.
+    structure::relink(object);
     return object;
 }
 

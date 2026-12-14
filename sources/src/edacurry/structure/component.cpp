@@ -17,7 +17,8 @@ Component::Component(const std::string &name, const std::string &master)
       features::NamedObject(name),
       nodes(this->weak_from_this()),
       parameters(this->weak_from_this()),
-      _master(utility::trim(master))
+      _master(utility::trim(master)),
+      _device_type(dev_unknown)
 {
     // Nothing to do.
 }
@@ -35,6 +36,16 @@ std::string Component::getMaster() const
 bool Component::matchMaster(const std::string &master) const
 {
     return _master == master;
+}
+
+void Component::setDeviceType(DeviceType type)
+{
+    _device_type = type;
+}
+
+DeviceType Component::getDeviceType() const
+{
+    return _device_type;
 }
 
 std::shared_ptr<Parameter> Component::findParameter(const std::string &name) const

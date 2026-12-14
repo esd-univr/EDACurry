@@ -185,6 +185,7 @@ json::jnode_t &operator<<(json::jnode_t &lhs, const std::shared_ptr<edacurry::st
     // Write the fields.
     lhs["name"] << rhs->getName();
     lhs["title"] << rhs->getTitle();
+    lhs["netlist_type"] << edacurry::netlist_type_to_plain_string(rhs->getNetlistType());
     lhs["nodes"] << rhs->nodes;
     lhs["parameters"] << rhs->parameters;
     lhs["content"] << rhs->content;
@@ -200,6 +201,7 @@ json::jnode_t &operator<<(json::jnode_t &lhs, const std::shared_ptr<edacurry::st
     // Write the fields.
     lhs["name"] << rhs->getName();
     lhs["master"] << rhs->getMaster();
+    lhs["device_type"] << edacurry::device_type_to_plain_string(rhs->getDeviceType());
     lhs["nodes"] << rhs->nodes;
     lhs["parameters"] << rhs->parameters;
     return lhs;

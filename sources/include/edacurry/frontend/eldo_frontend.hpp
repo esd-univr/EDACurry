@@ -10,8 +10,12 @@
 #include "antlr4-runtime.h"
 #include "edacurry/structure/object.hpp"
 #include "edacurry/factory.hpp"
+#include "edacurry/structure/expression_unary.hpp"
 
 #include <antlr4parser/ELDOParserBaseVisitor.h>
+
+#include <map>
+#include <set>
 
 namespace edacurry::frontend
 {
@@ -378,7 +382,23 @@ public:
         return _root;
     }
 
+    /// @brief Gives every expression of the parsed netlist the structure its operators imply.
+    /// @details The grammar reads every binary operator at the same level and to the
+    /// right (`x*y+z` as x*(y+z), `x-y-z` as x-(y-z)), a sign as applying to all that
+    /// follows (`-x+y` as -(x+y)), and `(t-25)` as the list (t, -25). Writing such a
+    /// tree back token by token gives the original text, but any backend that writes it
+    /// by its structure (another dialect, or parentheses where precedence needs them)
+    /// changes its meaning. This rebuilds each chain of binary operators with the
+    /// usual precedence and associativity, applies a sign to its own operand only, and
+    /// turns the list items that were a subtraction back into one.
+    void normalizeExpressions();
+
 private:
+    /// @brief The signs that follow an operand and are not the sign of a list item:
+    /// in `(t-25)` and `(t - 25)` the minus is a subtraction, in `PWL(0 0 1n -1)` it is
+    /// the sign of the last value.
+    std::map<const structure::Value *, Operator> _binary_signs;
+
     /// @brief The stack of objects.
     /// @return std::vector<std::shared_ptr<structure::Object> >
     std::vector<std::shared_ptr<structure::Object> > _stack;
@@ -418,5 +438,10 @@ private:
 /// @param path the path to the ELDO file.
 /// @return a shared pointer to the root object of the parsed netlist.
 std::shared_ptr<edacurry::structure::Object> parse_eldo(const std::string &path);
+
+/// @brief Parses ELDO (SPICE) text and returns the root object, as parse_eldo() does for a file.
+/// @param content the netlist text; as in a file, its first line is the title.
+/// @return a shared pointer to the root object of the parsed netlist.
+std::shared_ptr<edacurry::structure::Object> parse_eldo_string(const std::string &content);
 
 } // namespace edacurry::frontend

@@ -373,7 +373,13 @@ PYBIND11_MODULE(edacurry, m)
 
     // ========================================================================
     m.def("parse_eldo", edacurry::frontend::parse_eldo);
-    m.def("parse_spectre", edacurry::frontend::parse_spectre);
+    m.def("parse_eldo_string", edacurry::frontend::parse_eldo_string, py::arg("content"),
+          "Parses ELDO (SPICE) text; as in a file, its first line is the title.");
+    m.def("parse_spectre", edacurry::frontend::parse_spectre,
+          "Parses a Spectre netlist (SPICE blocks included). Raises RuntimeError on syntax errors.");
+    m.def("parse_spectre_string", edacurry::frontend::parse_spectre_string,
+          py::arg("content"), py::arg("source_name") = std::string("<string>"),
+          "Parses Spectre text. Raises RuntimeError on syntax errors.");
     m.def("parse_json", edacurry::frontend::parse_json);
     m.def("parse_xml", edacurry::frontend::parse_xml);
 
@@ -382,6 +388,35 @@ PYBIND11_MODULE(edacurry, m)
     m.def("write_spectre", edacurry::backend::write_spectre);
     m.def("write_json", edacurry::backend::write_json);
     m.def("write_xml", edacurry::backend::write_xml);
+
+    m.def(
+        "write_report",
+        [](const std::shared_ptr<Object> &object, const std::string &dialect) {
+            // Text, warnings about what could not be translated, and the instances
+            // written under another name, for any of the netlist dialects.
+            const std::string d = utility::to_lower(dialect);
+            std::vector<std::pair<std::string, std::string>> renames;
+            if (d == "eldo") {
+                backend::EldoBackend writer;
+                object->accept(&writer);
+                return py::make_tuple(writer.str(), writer.getWarnings(), writer.getRenames());
+            }
+            if (d == "ngspice") {
+                backend::NgspiceBackend writer;
+                object->accept(&writer);
+                return py::make_tuple(writer.str(), writer.getWarnings(), writer.getRenames());
+            }
+            if (d == "spectre") {
+                backend::SpectreBackend writer;
+                object->accept(&writer);
+                return py::make_tuple(writer.str(), writer.getWarnings(), renames);
+            }
+            throw std::invalid_argument("write_report: unknown dialect `" + dialect + "` (eldo, ngspice or spectre)");
+        },
+        py::arg("object"), py::arg("dialect"),
+        "Writes a netlist in the given dialect (eldo, ngspice, spectre).\n"
+        "Returns:\n"
+        "  (text, warnings, renames): renames lists (original, written) instance names.");
 
     // ========================================================================
 
@@ -449,6 +484,29 @@ PYBIND11_MODULE(edacurry, m)
         .value("net_spice", NetlistType::net_spice, "A SPICE netlist.")
         .value("net_spectre", NetlistType::net_spectre, "A Spectre netlist.")
         .value("net_eldo", NetlistType::net_eldo, "An ELDO netlist.")
+        .export_values();
+
+    // ========================================================================
+    py::enum_<DeviceType>(m, "DeviceType", "The kind of device a component instantiates, whatever the dialect.")
+        .value("dev_unknown", DeviceType::dev_unknown, "Not known: backends write the component as it is.")
+        .value("dev_resistor", DeviceType::dev_resistor, "Resistor (R, resistor).")
+        .value("dev_capacitor", DeviceType::dev_capacitor, "Capacitor (C, capacitor).")
+        .value("dev_inductor", DeviceType::dev_inductor, "Inductor (L, inductor).")
+        .value("dev_mutual_inductor", DeviceType::dev_mutual_inductor, "Mutual inductance (K, mutual_inductor).")
+        .value("dev_vsource", DeviceType::dev_vsource, "Voltage source (V, vsource).")
+        .value("dev_isource", DeviceType::dev_isource, "Current source (I, isource).")
+        .value("dev_vcvs", DeviceType::dev_vcvs, "Voltage-controlled voltage source (E, vcvs).")
+        .value("dev_cccs", DeviceType::dev_cccs, "Current-controlled current source (F, cccs).")
+        .value("dev_vccs", DeviceType::dev_vccs, "Voltage-controlled current source (G, vccs).")
+        .value("dev_ccvs", DeviceType::dev_ccvs, "Current-controlled voltage source (H, ccvs).")
+        .value("dev_diode", DeviceType::dev_diode, "Diode (D).")
+        .value("dev_bjt", DeviceType::dev_bjt, "Bipolar transistor (Q).")
+        .value("dev_jfet", DeviceType::dev_jfet, "Junction FET (J).")
+        .value("dev_mosfet", DeviceType::dev_mosfet, "MOSFET (M).")
+        .value("dev_subckt_instance", DeviceType::dev_subckt_instance, "Subcircuit instance (X).")
+        .value("dev_switch", DeviceType::dev_switch, "Voltage-controlled switch (S).")
+        .value("dev_tline", DeviceType::dev_tline, "Transmission line (T, tline).")
+        .value("dev_other", DeviceType::dev_other, "Device without a counterpart in the other dialects.")
         .export_values();
 
     // ========================================================================
@@ -542,6 +600,7 @@ PYBIND11_MODULE(edacurry, m)
         .value("ctrl_probe", ControlType::ctrl_probe, "")
         .value("ctrl_temp", ControlType::ctrl_temp, "")
         .value("ctrl_meas", ControlType::ctrl_meas, "")
+        .value("ctrl_param", ControlType::ctrl_param, " Parameters local to a subcircuit")
         .export_values();
 
     // ========================================================================
@@ -748,6 +807,8 @@ PYBIND11_MODULE(edacurry, m)
         .def_readonly("nodes", &Component::nodes)
         .def_readonly("parameters", &Component::parameters)
         .def_property("master", &Component::getMaster, &Component::setMaster, "The component's master.")
+        .def_property("device_type", &Component::getDeviceType, &Component::setDeviceType,
+                      "The kind of device, whatever the dialect (set by the frontends; set it for a master defined in a file that is not read).")
         .def("matchMaster", &Component::matchMaster, py::arg("master"), "Checks whether given master is equals to this object master.")
         .def(
             "find_parameter",
@@ -926,6 +987,7 @@ PYBIND11_MODULE(edacurry, m)
         .def_readonly("parameters", &Circuit::parameters)
         .def_readonly("content", &Circuit::content)
         .def_property("title", &Circuit::getTitle, &Circuit::setTitle, "The title of the circuit.")
+        .def_property("netlist_type", &Circuit::getNetlistType, &Circuit::setNetlistType, "The dialect the circuit was read from.")
         .def("__str__", &Circuit::toString)
         .def("__repr__", &Circuit::toString);
 
