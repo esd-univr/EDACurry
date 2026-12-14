@@ -11,6 +11,7 @@ import os
 import re
 import json
 import csv
+import io
 import time
 import shutil
 import textwrap
@@ -606,29 +607,69 @@ class Analyzer:
     _REVIEW_COLUMNS = ["defect_id", "instance", "defect_type", "element", "description", "proposed_category",
                        "proposed_reason", "category_explanation", "llm_technical_reason", "review_status", "reviewer_note"]
 
+    # Reads the review file as saved by the editor in use. Excel, Numbers and LibreOffice can change the delimiter
+    # (";" or ","), the encoding and the case or spacing of the column names
+    def _read_review_rows(self) -> tuple:
+        raw = self._review_file.read_bytes()
+        text = None
+        # UTF-16 only with its BOM (Excel "Unicode text"): without a BOM any even-length file would "decode" as UTF-16
+        encodings = ("utf-16",) if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else \
+            ("utf-8-sig", "mac_roman", "cp1252") if sys.platform == "darwin" else ("utf-8-sig", "cp1252", "mac_roman")   # Excel for Mac saves non-UTF-8 CSV in Mac Roman
+        for encoding in encodings:
+            try:
+                text = raw.decode(encoding)
+                break
+            except UnicodeDecodeError:
+                continue
+        lines = text.splitlines()
+        header = lines[0] if lines else ""
+        delimiter = max((";", ",", "\t"), key=header.count)
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+        fields = [(f or "").strip().lower() for f in (reader.fieldnames or [])]
+        rows = [{(k or "").strip().lower(): (v or "") for k, v in row.items()} for row in reader]
+        return fields, rows
+
     def _sync_review_file(self):
         if not self._review_file.exists():
             return
-        applied = 0
-        with open(self._review_file, "r", encoding="utf-8-sig", newline="") as f:
-            for row in csv.DictReader(f, delimiter=";"):
-                defect_id = (row.get("defect_id") or "").strip()
-                decision = (row.get("review_status") or "").strip().lower()
-                if decision not in ("confirmed", "rejected"):
-                    continue
-                data = self._load_valid_triage(defect_id)
-                if data is None:
-                    print(f"[Analyzer::analyze] Warning: review of {defect_id} ignored: no valid triage file for this defect")
-                    continue
-                data["review_status"] = decision
-                data["reviewer_note"] = (row.get("reviewer_note") or "").strip()
-                with open(Path(self._triage_output_dir) / f"triage@{defect_id}.json", "w", encoding="utf-8") as out:
-                    json.dump(data, out, indent=4, ensure_ascii=False)
-                applied += 1
-        if applied:
-            print(f"[Analyzer::analyze] {applied} reviews read from {self._review_file} and saved in the triage files")
+        try:
+            fields, rows = self._read_review_rows()
+        except Exception as e:
+            print(f"[Analyzer::analyze] Warning: unable to read {self._review_file}: {e}. Reviews not applied")
+            return
+        if "defect_id" not in fields or "review_status" not in fields:
+            print(f"[Analyzer::analyze] Warning: {self._review_file} has no 'defect_id' / 'review_status' columns "
+                  f"(columns found: {fields}). Reviews not applied")
+            return
+        applied, invalid = 0, []
+        for row in rows:
+            defect_id = row.get("defect_id", "").strip()
+            decision = row.get("review_status", "").strip().lower()
+            if not defect_id or not decision:
+                continue
+            if decision not in ("confirmed", "rejected"):
+                invalid.append(f"{defect_id} ('{decision}')")
+                continue
+            data = self._load_valid_triage(defect_id)
+            if data is None:
+                print(f"[Analyzer::analyze] Warning: review of {defect_id} ignored: no valid triage file for this defect")
+                continue
+            data["review_status"] = decision
+            data["reviewer_note"] = row.get("reviewer_note", "").strip()
+            with open(Path(self._triage_output_dir) / f"triage@{defect_id}.json", "w", encoding="utf-8") as out:
+                json.dump(data, out, indent=4, ensure_ascii=False)
+            applied += 1
+        # Always reported, also when nothing is applied: before, a file read wrongly gave no message at all
+        print(f"[Analyzer::analyze] {self._review_file.name}: {applied} reviews applied, "
+              f"{len(rows) - applied - len(invalid)} rows without a decision")
+        if invalid:
+            print(f"[Analyzer::analyze] Warning: review_status not recognized (use 'confirmed' or 'rejected'): {', '.join(invalid)}")
 
     def _write_review_file(self, rows: list):
+        # The file edited by the reviewer is kept as llm_review.previous.csv before it is rewritten or removed:
+        # if something is not applied, the decisions are not lost
+        if self._review_file.exists():
+            shutil.copyfile(self._review_file, self._review_file.with_name(self._review_file.stem + ".previous.csv"))
         if not rows:
             if self._review_file.exists():
                 self._review_file.unlink()          # its content has already been saved in the triage files
