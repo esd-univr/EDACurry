@@ -224,7 +224,7 @@ class CoverageReportBuilder:
         coverage_report += self._format_kv("Open Gate Model", "3-terminal resistive divider (K = 0.5)")
         coverage_report += self._format_kv("Parametric Model", "DF_PDK = 2.0")
         coverage_report += self._format_kv("Parametric Params", "R/C/L value, diode Is, MOS W and L, BJT/JFET/MESFET model parameters, one MIN and one MAX defect per principal parameter")
-        coverage_report += self._format_kv("PDK Corner Assumed", "+/-25% (passives, diodes, BJT, JFET, MESFET), +/-27.5% (MOS W, L) unless PDK corners are provided")
+        coverage_report += self._format_kv("PDK Corner Assumed", "+/-25% (passives, diodes, BJT, JFET, MESFET), +/-27.5% (MOS W, L); assumed values (Annex E), PDK corners are not read")
         coverage_report += "\n\n\n"
 
         # =====================================================================
@@ -319,9 +319,10 @@ class CoverageReportBuilder:
         coverage_report += table_sep + "\n"
 
         note_text = (
-            "NOTE: Individual justifications for zero-weight defects (Rule 3.1m) and potentially/structurally "
-            "undetectable defects (Rules 3.4d & 3.4e) are documented per-defect in defect_coverage_details.json "
-            "(referenced in Section 7 pursuant to Rule 3.3f)."
+            "NOTE: The justification of each zero-weight defect (Rule 3.1m) is in its record of the Defect "
+            "Universe Details (defect_universe_details.json, key z_w_j). The reasons for potentially and "
+            "structurally undetectable defects (Rules 3.4d & 3.4e) are documented per-defect in "
+            "defect_coverage_details.json (referenced in Section 7 pursuant to Rule 3.3f)."
         )
         coverage_report += self._format_paragraph(note_text, initial_indent="   ", subsequent_indent="         ") + "\n\n\n"
 
