@@ -3,6 +3,7 @@
 
 from .utility import Optimizer, ComponentCategorizer, ComponentCategory, DefectType, dut_subckt_names
 from .models import DefectModel, OpenModel, OpenGateModel, ShortModel, ParametricModel
+from .hierarchy import dut_node_map
 
 import sys
 from pathlib import Path
@@ -71,6 +72,9 @@ class DefectEngine:
                               if type(c).__name__ == "Subckt" and getattr(c, "name", None)}
         # Hierarchical DUT: instance path of every per-instance subcircuit copy (see hierarchy.py)
         self._instance_paths = manifest_data.get("dut_instance_paths") or {}
+        # Hierarchical DUT: node of the DUT to which each port of each copy is connected (see hierarchy.dut_node_map).
+        # Two terminals on ports that the parent cells connect to the same node are on one node of the design.
+        self._dut_nodes = dut_node_map(filename, self._instance_paths) if self._instance_paths else {}
         try:
             self._excluded_target = manifest_data["excluded_target"]
         except KeyError:
@@ -81,6 +85,22 @@ class DefectEngine:
         except Exception as e:
             raise Exception(f"[DefectEngine] Unable to analyze circuit to extract defect details: {e}")
 
+
+    # Node shared by two terminal nodes of an element of 'cell', or None if they are different nodes of the design.
+    # With equal local names the shared node is the local name. In a hierarchical DUT, two ports of a cell copy with
+    # different local names are still one node when the parent cells connect them to the same node of the DUT (e.g. the
+    # bulk and supply ports of a logic cell tied to one rail): a short between them is not a short site (Rule 3.1b) and
+    # gets a zero weight with a justification (Rule 3.1m), as in the flattened netlist.
+    def _shared_node(self, cell: str, n1: str, n2: str):
+        if n1 == n2:
+            return n1
+        ports = self._dut_nodes.get(cell, {})
+        node = ports.get(n1, n1)
+        return node if node == ports.get(n2, n2) else None
+
+    @staticmethod
+    def _port_tie(shared: str, n1: str, n2: str, cell: str) -> str:
+        return f"connected to the same node ({shared}) through the ports {n1} and {n2} of {cell}"
 
     # True if the component instantiates a subcircuit defined in the netlist
     def _is_subckt_instance(self, component) -> bool:
@@ -185,6 +205,14 @@ class DefectEngine:
                         merged = m_param[1]
 
                         if not no_2427_defect:
+                            # Both terminals on one node: not a short site (Rule 3.1b), zero weight (Rule 3.1m)
+                            short_z_w_j = z_w_j
+                            shared = self._shared_node(content.name, nodes[0], nodes[1])
+                            if shared is not None:
+                                short_weight = 0
+                                short_z_w_j = ("Short has a weight of 0 because terminals are nominally connected in the design"
+                                               if nodes[0] == nodes[1] else
+                                               f"Short has a weight of 0 because terminals are {self._port_tie(shared, nodes[0], nodes[1], content.name)}")
                             # Short model between nodes
                             short_defect = {
                                 "No_2427_defect" : no_2427_defect,
@@ -199,7 +227,7 @@ class DefectEngine:
                                 "weight" : short_weight * int(m_param[1]),
                                 "collapsed" : None,     # not considered at this stage
                                 "merged" : merged,
-                                "z_w_j" : z_w_j,
+                                "z_w_j" : short_z_w_j,
                                 "n1" : nodes[0],
                                 "n2" : nodes[1],
                             }
@@ -421,9 +449,13 @@ class DefectEngine:
                                 short_weight = 0
                                 z_w_j = None
 
-                                if couple[0] == couple[1]:
+                                shared = self._shared_node(content.name, couple[0], couple[1])
+                                if shared is not None:
                                     # Rule 3.1b needs two distinct nodes; Rule 3.1m: zero weight with justification
-                                    z_w_j = f"{t1}{t2} short has a weight of 0 because terminals {t1} and {t2} are nominally connected to the same node ({couple[0]})"
+                                    if couple[0] == couple[1]:
+                                        z_w_j = f"{t1}{t2} short has a weight of 0 because terminals {t1} and {t2} are nominally connected to the same node ({couple[0]})"
+                                    else:
+                                        z_w_j = f"{t1}{t2} short has a weight of 0 because terminals {t1} and {t2} are {self._port_tie(shared, couple[0], couple[1], content.name)}"
                                 elif "B" in (t1, t2):
                                     # any-to-bulk short: uniform weight (IEEE 2427 Annex E example)
                                     short_weight = 1
@@ -708,6 +740,14 @@ class DefectEngine:
                         # Short defect
                         if not no_2427_defect:
                             short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
+                            # Both terminals on one node: not a short site (Rule 3.1b), zero weight (Rule 3.1m)
+                            short_z_w_j = z_w_j
+                            shared = self._shared_node(content.name, nodes[0], nodes[1])
+                            if shared is not None:
+                                short_weight = 0
+                                short_z_w_j = ("Short has a weight of 0 because terminals are nominally connected in the design"
+                                               if nodes[0] == nodes[1] else
+                                               f"Short has a weight of 0 because terminals are {self._port_tie(shared, nodes[0], nodes[1], content.name)}")
                             short_defect = {
                                 "No_2427_defect": False,
                                 "component_category": category.value,
@@ -721,7 +761,7 @@ class DefectEngine:
                                 "weight": short_weight * int(m_param[1]),
                                 "collapsed": None,
                                 "merged": merged,
-                                "z_w_j": z_w_j,
+                                "z_w_j": short_z_w_j,
                                 "n1": nodes[0],
                                 "n2": nodes[1],
                             }
@@ -941,9 +981,13 @@ class DefectEngine:
                                 short_weight = 0
                                 z_w_j = None
 
-                                if calculate_weight and couple[0] == couple[1]:
+                                shared = self._shared_node(content.name, couple[0], couple[1])
+                                if calculate_weight and shared is not None:
                                     short_weight = 0
-                                    z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
+                                    if couple[0] == couple[1]:
+                                        z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
+                                    else:
+                                        z_w_j = f"Short has a weight of 0 because terminals are {self._port_tie(shared, couple[0], couple[1], content.name)}"
                                     calculate_weight = False
 
                                 if calculate_weight:
@@ -1207,9 +1251,13 @@ class DefectEngine:
                                 short_weight = 0
                                 z_w_j = None
 
-                                if calculate_weight and couple[0] == couple[1]:
+                                shared = self._shared_node(content.name, couple[0], couple[1])
+                                if calculate_weight and shared is not None:
                                     short_weight = 0
-                                    z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
+                                    if couple[0] == couple[1]:
+                                        z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
+                                    else:
+                                        z_w_j = f"Short has a weight of 0 because terminals are {self._port_tie(shared, couple[0], couple[1], content.name)}"
                                     calculate_weight = False
 
                                 if calculate_weight:
@@ -1498,9 +1546,13 @@ class DefectEngine:
                                 short_weight = 0
                                 z_w_j = None
 
-                                if calculate_weight and couple[0] == couple[1]:
+                                shared = self._shared_node(content.name, couple[0], couple[1])
+                                if calculate_weight and shared is not None:
                                     short_weight = 0
-                                    z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
+                                    if couple[0] == couple[1]:
+                                        z_w_j = "Short has a weight of 0 because terminals are nominally connected in the design"
+                                    else:
+                                        z_w_j = f"Short has a weight of 0 because terminals are {self._port_tie(shared, couple[0], couple[1], content.name)}"
                                     calculate_weight = False
 
                                 if calculate_weight:
