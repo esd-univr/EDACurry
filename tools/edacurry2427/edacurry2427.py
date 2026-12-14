@@ -79,10 +79,9 @@ if __name__ == '__main__':
     if dialect is None:
         raise ValueError("[EDACURRY2427] Unable to extract dialect details from manifest")
 
-    # Check for Spectre dialect
-    if dialect.lower() == "spectre":
-        print("[EDACURRY2427] Spectre dialect is not supported\n")
-        exit(1)
+    # A Spectre DUT is translated by EDACurry into an Eldo/HSPICE netlist (see below);
+    # the testbench, simulated by ngspice, is written in SPICE syntax in any case.
+    spectre_input = dialect.lower() == "spectre"
 
     # Retrieving test tolerance limits
     print("[EDACURRY2427] Retrieving tolerance limits to establish defect relevation...")
@@ -173,6 +172,37 @@ if __name__ == '__main__':
     output_dir = content_dir/"output"
     os.makedirs(output_dir, exist_ok=True)
 
+    # Spectre DUT: EDACurry reads it and writes the equivalent Eldo/HSPICE netlist, on which the rest of the flow runs
+    # unchanged. SPICE needs the device letter at the start of an instance name, so EDACurry writes e.g. I0 as XI0, as
+    # Virtuoso does for HSPICE; the renames are saved next to the outputs. A master defined in a file that is not read
+    # (a PDK cell) can be typed in the manifest: "spectre_device_types": {"nch_mac": "dev_subckt_instance"}.
+    if spectre_input:
+        print("[EDACURRY2427] Spectre netlist: translating it to Eldo/HSPICE with EDACurry...")
+        spectre_circuit = edacurry.parse_spectre(circuit_filename)
+        device_types = manifest_data.get("spectre_device_types", {})
+        if device_types:
+            def _set_device_types(obj):
+                for child in getattr(obj, "content", []) or []:
+                    if isinstance(child, edacurry.Component) and child.master in device_types:
+                        child.device_type = getattr(edacurry.DeviceType, device_types[child.master])
+                    _set_device_types(child)
+            _set_device_types(spectre_circuit)
+        translated_text, translation_warnings, renames = edacurry.write_report(spectre_circuit, "eldo")
+        for warning in translation_warnings:
+            print(warning)
+        translated_filename = output_dir/f"translated_{Path(raw_circuit_filename).stem}.hsp"
+        with open(translated_filename, "w") as f:
+            f.write(translated_text)
+        with open(output_dir/"spectre_renames.json", "w") as f:
+            json.dump([{"spectre": a, "spice": b} for a, b in renames], f, indent=4)
+        # Instance paths of the manifest follow the SPICE names.
+        if manifest_data.get("dut_instance"):
+            manifest_data["dut_instance"] = ".".join(s if s[:1] in ("x", "X") else "X" + s
+                                                     for s in manifest_data["dut_instance"].split("."))
+        circuit_filename = str(translated_filename)
+        dialect = "hspice"
+        print(f"[EDACURRY2427] Translated netlist written to {translated_filename} ({len(renames)} instances renamed)\n")
+
     # Hierarchical DUT: one copy of each subcircuit per instance below the DUT instance, so that every defect is
     # enumerated and injected in one instance only (see src/hierarchy.py). The tool then works on the uniquified
     # netlist; the entry point keeps including the original file name, which the campaign director replaces.
@@ -181,7 +211,8 @@ if __name__ == '__main__':
     if dut_instance:
         print(f"[EDACURRY2427] Hierarchical DUT: uniquifying the subcircuits instantiated below {dut_instance}...")
         uniquifier = HierarchyUniquifier(circuit_filename, dut_instance)
-        uniquified_filename = output_dir/f"uniquified_{raw_circuit_filename}"
+        # Named after the netlist actually read: the translated one for a Spectre input.
+        uniquified_filename = output_dir/f"uniquified_{Path(circuit_filename).name}"
         dut_subckts, instance_paths = uniquifier.uniquify(uniquified_filename)
         uniquifier.write_map(output_dir/"hierarchy_map.json")
         manifest_data["dut_subckts"] = dut_subckts
