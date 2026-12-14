@@ -99,6 +99,9 @@ tools/edacurry2427/llm_data
 tools/edacurry2427/optimized netlists
 tools/edacurry2427/workspace
 
+# Campaign manifest
+tools/edacurry2427/manifest_*.json
+
 edacurry.cpython-38-darwin.so
 
 
