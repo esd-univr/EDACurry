@@ -128,14 +128,15 @@ def _execute_triage_worker(
         - "simulator_issue": ngspice numerical solver convergence failures (e.g., non-convergence at DC op, singular matrix, timestep too small).
         - "computer_issue": Platform/infrastructure failures (e.g., wall-clock timeout exceeded, memory exhaustion / OOM, process SIGKILL).
         - "test_issue": SPICE measurement failure (e.g., .MEAS directive failed to find trigger/target threshold, uninitialized output vector).
-        - "structurally_undetectable": Device/branch is cut off, permanently OFF, unpowered, or functionally inactive during the measurement window (e.g., power-down, sleep, reset, or clamp transistors during active functional test).
-        - "potentially_undetectable": Device is actively conducting and on the functional path, but its defect effect is masked by strong negative feedback, common-mode rejection, or operational amplifier saturation.
-        - "within_tolerance": Device is actively conducting and perturba branch currents, but the resulting numerical delta at the monitored output remains strictly inside nominal tolerance bounds.
+        - "structurally_undetectable" (Rule 3.4e): no test can detect the defect, because of the structure of the circuit. Start technical_reason with "Rule 3.4e:" and one reason from this closed list: redundant circuitry; an open at an output that the circuit does not use; a short across a resistor that connects an input to a supply rail; a short between nodes that the circuit keeps at the same voltage; detection needs a stimulus that the operating conditions do not allow; other, followed by an explanation.
+        - "potentially_undetectable" (Rule 3.4d): the defect may escape every practical test, because of the structure of the circuit or of the test access. Start technical_reason with "Rule 3.4d:" and one reason from this closed list: one of N elements in parallel; one of N elements in series; no test access to the affected circuitry; redundant circuitry; other, followed by an explanation.
+        - "within_tolerance": any other undetected defect. Its effect on the monitored outputs stays inside the test limits, also when the test keeps the device inactive (e.g., power-down, sleep, reset, or clamp transistors during the active functional test). Such a defect is neither structurally nor potentially undetectable.
 
     3. Remediation Constraints:
         - For completed simulations where defect is undetected, DO NOT suggest SPICE solver options tuning (e.g., gmin stepping, itl1, itl4, reltol, abstol, or transient timestep reduction).
-        - If a defect is "structurally_undetectable" due to an inactive mode, the remediation MUST propose modifying test stimuli to exercise that state (e.g., toggling power-down/disable pins).
-        - If "within_tolerance" or "potentially_undetectable", propose tighter limits, IDDQ / quiescent current monitoring, or probing internal bias nodes."""
+        - If "structurally_undetectable", no test change can detect the defect: write "None" and, if any, the design change that would make it detectable.
+        - If "potentially_undetectable", propose the test access or measurement that could detect the defect, if any.
+        - If "within_tolerance", propose tighter limits, test stimuli that exercise an inactive state (e.g., toggling power-down/disable pins), IDDQ / quiescent current monitoring, or probing internal bias nodes."""
 
         # Prompt user content: providing Circuit Topology, Top Entry Point, Defect Metadata, Golden Run & Defect Run
         user_content = f"""Compare and diagnose the following analog circuit defect run.
@@ -158,7 +159,7 @@ def _execute_triage_worker(
     --- DIAGNOSTIC WORKFLOW ---
     1. Trace the affected device's terminal voltages during the .MEAS measurement window (check gate, drain, source, and control signals like disable/enable).
     2. Determine if the instance is actively conducting or cut off / disabled.
-    3. Select the IEEE Std 2427-2025 category accordingly.
+    3. Select the IEEE Std 2427-2025 category. Use structurally_undetectable or potentially_undetectable only with a reason from the list of Rule 3.4e or Rule 3.4d; a defect that other stimuli or measurements could detect is within_tolerance.
 
     --- REQUIRED JSON OUTPUT SCHEMA ---
     {{
@@ -166,7 +167,7 @@ def _execute_triage_worker(
         "diagnosis_type": "unknown_triage" | "undetected_analysis",
         "circuit_state_analysis": "<Brief deduction: verify terminal voltages/currents during the .MEAS window and confirm if instance is conducting or cut off/inactive>",
         "category": "simulator_issue" | "computer_issue" | "test_issue" | "structurally_undetectable" | "potentially_undetectable" | "within_tolerance",
-        "technical_reason": "<Concise physical breakdown explaining why simulation halted or why output metric remained within tolerance>",
+        "technical_reason": "<Concise physical breakdown explaining why simulation halted or why the defect was not detected; for structurally_undetectable and potentially_undetectable, start with the rule and the reason from its list>",
         "suggested_remediation": "<Actionable circuit or testbench remediation adhering to system prompt rules>"
     }}"""
 
