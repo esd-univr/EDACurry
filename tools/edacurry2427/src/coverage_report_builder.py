@@ -495,8 +495,8 @@ class CoverageReportBuilder:
 
         coverage_report += self._format_paragraph(
             "- IEEE Std 2427™-2025 recommendations and permissions not exercised for this Summary:",
-            initial_indent="   ",
-            subsequent_indent="     "
+            initial_indent="     * ",
+            subsequent_indent="       "
         )
         coverage_report += self._format_paragraph(not_exercised_str, initial_indent="     ", subsequent_indent="     ") + "\n"
 
