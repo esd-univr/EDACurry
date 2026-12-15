@@ -79,12 +79,13 @@ struct BjtTerminals {
     bool known = false;
 };
 
-/// @brief Reads the substrate node and the model of a bipolar transistor read by the Eldo frontend.
-/// @details The Eldo frontend keeps collector, base and emitter as nodes and the optional
-/// substrate node and the model name as parameters without value: `Q1 c b e s LATPNP`
-/// gives the nodes c b e and the parameters `s` and `LATPNP`. The last of them is the
-/// model, the one before it the substrate. The tree is left as it is, since the 2427 tool
-/// derives the defects of a transistor from its nodes.
+/// @brief Reads the nodes and the model of a SPICE bipolar transistor.
+/// @details The Eldo frontend puts the optional substrate node among the nodes and the
+/// model in the master. A tree built otherwise (by a script, or by an older frontend) may
+/// still hold collector, base and emitter as nodes and the substrate node and the model
+/// name as parameters without value: `Q1 c b e s LATPNP` gives the nodes c b e and the
+/// parameters `s` and `LATPNP`. The last of them is the model, the one before it the
+/// substrate. The tree is left as it is.
 BjtTerminals bjt_terminals(const std::shared_ptr<structure::Component> &component)
 {
     BjtTerminals result;
