@@ -322,6 +322,13 @@ class Optimizer:
             }
 
 
+    # Parameters that set the weights of an element without being principal parameters: the area of a diode or a BJT
+    # (DefectEngine._area_weights). They reach the defect universe and the merge signature, but get no parametric defect.
+    weight_parameters = {
+        "diode": ["area"],
+        "bjt": ["area"]
+    }
+
     def _is_really_a_param(self, param_tuple : tuple, comp_name : str):
         comp_category = ComponentCategory.from_string(comp_name, True)[0].value
         target_parameters = {
@@ -338,7 +345,29 @@ class Optimizer:
         # (e.g. independent sources) are not principal parameters
         if param_tuple[0] is None:
             return False
-        return param_tuple[0].lower() == "m" or param_tuple[0].lower() in target_parameters.get(comp_category, ())
+        name = param_tuple[0].lower()
+        return (name == "m" or name in target_parameters.get(comp_category, ())
+                or name in self.weight_parameters.get(comp_category, ()))
+
+
+    @staticmethod
+    def _name_positional_area(comp_name : str, params : list) -> list:
+        """A diode or a BJT can give its area as the first value without a name after its model, as in
+        "Q1 c b e qmod 8" (SPICE syntax). Name that value 'area', unless the element has an 'area=' parameter.
+        A value before the model (e.g. a node that the parser takes for a parameter) is left alone."""
+        if comp_name[:1].upper() not in ("D", "Q"):
+            return params
+        if any(isinstance(name, str) and name.lower() == "area" for name, _ in params):
+            return params
+        named = list(params)
+        after_model = False
+        for i, (name, value) in enumerate(named):
+            if isinstance(name, str) and value is None:
+                after_model = True          # an identifier without a value: the model (or a misread node)
+            elif name is None and after_model and isinstance(value, (int, float)):
+                named[i] = ("area", value)
+                break
+        return named
 
 
     def get_structure(self):
@@ -363,11 +392,13 @@ class Optimizer:
                         nodes.append(node.name)
                     nodes = tuple(nodes)
                     # Get parameters
-                    parameters = []
+                    extracted_params = []
                     for parameter in component.parameters:
                         # Collect parameters based on their type
                         #parameters.append((ParamValueAnalyzer.get_param_info(parameter.left), ParamValueAnalyzer.get_param_info(parameter.right)))
-                        extracted_param = ((ParamValueAnalyzer.get_param_info(parameter.left),ParamValueAnalyzer.get_param_info(parameter.right)))
+                        extracted_params.append((ParamValueAnalyzer.get_param_info(parameter.left),ParamValueAnalyzer.get_param_info(parameter.right)))
+                    parameters = []
+                    for extracted_param in self._name_positional_area(str(component.name), extracted_params):
                         # Check if param ia really a param for the given component
                         if self._is_really_a_param(extracted_param, str(component.name)):
                             parameters.append(extracted_param)

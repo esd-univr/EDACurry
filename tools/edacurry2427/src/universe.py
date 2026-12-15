@@ -108,6 +108,29 @@ class DefectEngine:
         master = getattr(component, "master", None)
         return name[:1] in ("X", "x") and isinstance(master, str) and master.lower() in self._subckt_names
 
+    # Weights of the short and of the open of a diode or a BJT from its area, before the multiplier M.
+    # The SPICE 'area' is an absolute area in m² in geometric models (e.g. a level-3 diode) and a dimensionless factor
+    # of the model's unit device otherwise (default 1). The two ranges do not overlap: the junction of one device stays
+    # below 1 mm² (1e-6 m²), and an area factor stays above 1e-6. The weights compare the area with a reference, 1 µm²
+    # for an absolute area and the unit device for an area factor: the short weight is the square root of the ratio
+    # and the open weight its inverse. These are the diode weights of the Annex E example, where the open weight
+    # belongs to the whole diode, i.e. to its collapsed open. Annex E gives no BJT weights: a BJT applies the same
+    # weights to each short and each open. Without a usable area, both weights are 1.
+    @staticmethod
+    def _area_weights(area_param, instance: str):
+        if area_param is None:
+            return 1.0, 1.0
+        try:
+            area = float(area_param[1])
+        except (TypeError, ValueError):
+            area = float("nan")
+        if not area > 0:
+            print(f"[DefectEngine::process_defects] Area of {instance} is not a positive number ({area_param[1]}): "
+                  f"its short and open weights are 1\n")
+            return 1.0, 1.0
+        ratio = area / 1e-12 if area < 1e-6 else area
+        return math.sqrt(ratio), 1.0 / ratio
+
 
     # Analyses circuit and extract defects metadata
     def process_defects(self):
@@ -728,9 +751,8 @@ class DefectEngine:
                                 area_param = parameter
                             if parameter[0].lower() == "m":
                                 m_param = parameter
-                        if area_param is None:
-                            print(f"[DefectEngine::process_defects] Area parameter not found for component {components[index].name}. Ignored from the defect universe\n")
-                            continue
+                        # A diode without an area stays in the defect universe, weighted as an area factor 1 (the SPICE default)
+                        area_short_weight, area_open_weight = self._area_weights(area_param, f"{content.name}.{components[index].name}")
                         if m_param is None:
                             m_param = ("M", 1)
 
@@ -739,7 +761,7 @@ class DefectEngine:
 
                         # Short defect
                         if not no_2427_defect:
-                            short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
+                            short_weight = area_short_weight
                             # Both terminals on one node: not a short site (Rule 3.1b), zero weight (Rule 3.1m)
                             short_z_w_j = z_w_j
                             shared = self._shared_node(content.name, nodes[0], nodes[1])
@@ -767,8 +789,9 @@ class DefectEngine:
                             }
                             defect_metadata.append(short_defect)
 
-                            # Open defect
-                            open_weight = (1e-6 ** 2) / float(area_param[1])
+                            # Open defect: the two terminal opens share the open weight of the diode, so that their
+                            # collapsed open (Rule 3.5a) weighs as in the Annex E example
+                            open_weight = area_open_weight / 2
                             open_defect = {
                                 "No_2427_defect": False,
                                 "component_category": category.value,
@@ -816,8 +839,8 @@ class DefectEngine:
                             weight = 1.0
                             calculate_weight = True
                             for parameter in parameters:
-                                if parameter[0].lower() == "m":
-                                    continue  # multiplier M is not a principal parameter
+                                if parameter[0].lower() in ("m", "area"):
+                                    continue  # the multiplier M and the area set the weights, they are not principal parameters
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
@@ -898,12 +921,13 @@ class DefectEngine:
                                     defect_metadata.append(parametric_defect_max)
 
                         else:
+                            # Diode excluded by the manifest: its exclusion reason
                             record = {
                                 "No_2427_defect": True,
                                 "component_category": category.value,
                                 "defect_instance": f"{content.name}.{components[index].name}",
                                 # Maintaining 'z_w_j' key name for parsing reasons. 'rationale' would be more appropriate
-                                "z_w_j": "Excluded from defect injection because this controlled source is an abstract mathematical modeling artifact with no physical layout realization on silicon"
+                                "z_w_j": z_w_j
                             }
                             defect_metadata.append(record)
 
@@ -1218,6 +1242,8 @@ class DefectEngine:
 
                         if m_param is None:
                             m_param = ('M', 1)
+                        # Without an area, weights 1
+                        area_short_weight, area_open_weight = self._area_weights(area_param, f"{content.name}.{components[index].name}")
 
                         # Get component master, if component is allowed to be analysed
                         if not no_2427_defect:
@@ -1264,11 +1290,9 @@ class DefectEngine:
                                     if substrate is not None and couple[1] == substrate:
                                         # Substrate short has uniform weight
                                         short_weight = 1.0
-                                    elif area_param is not None:
-                                        short_weight = math.sqrt(float(area_param[1]) / (1e-6 ** 2))
                                     else:
-                                        # Default fallback value precised by the standard
-                                        short_weight = 1.0
+                                        # From the area; without an area, the default fallback value precised by the standard
+                                        short_weight = area_short_weight
 
                                 short_defect = {
                                     "No_2427_defect": no_2427_defect,
@@ -1291,10 +1315,7 @@ class DefectEngine:
 
                             # Open
                             # Inject an open on every terminal. If area parameter is present, weight scales inversely with area, otherwise uniform weight (1.0)
-                            if area_param is not None:
-                                open_weight = (1e-6 ** 2) / float(area_param[1])
-                            else:
-                                open_weight = 1.0
+                            open_weight = area_open_weight
 
                             z_w_j = None
 
@@ -1396,8 +1417,8 @@ class DefectEngine:
                             calculate_weight = True
 
                             for parameter in parameters:
-                                if parameter[0].lower() == "m":
-                                    continue  # multiplier M is not a principal parameter
+                                if parameter[0].lower() in ("m", "area"):
+                                    continue  # the multiplier M and the area set the weights, they are not principal parameters
                                 weight = 1.0
                                 calculate_weight = True
                                 z_w_j = None
