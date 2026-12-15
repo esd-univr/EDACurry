@@ -351,16 +351,17 @@ class Optimizer:
 
 
     @staticmethod
-    def _name_positional_area(comp_name : str, params : list) -> list:
+    def _name_positional_area(comp_name : str, params : list, master : str = "") -> list:
         """A diode or a BJT can give its area as the first value without a name after its model, as in
         "Q1 c b e qmod 8" (SPICE syntax). Name that value 'area', unless the element has an 'area=' parameter.
-        A value before the model (e.g. a node that the parser takes for a parameter) is left alone."""
+        The parser puts the model in the master; in a tree whose model is still among the parameters, it is the
+        last identifier without a value, and a value before it (e.g. a numeric node) is left alone."""
         if comp_name[:1].upper() not in ("D", "Q"):
             return params
         if any(isinstance(name, str) and name.lower() == "area" for name, _ in params):
             return params
         named = list(params)
-        after_model = False
+        after_model = bool(master)
         for i, (name, value) in enumerate(named):
             if isinstance(name, str) and value is None:
                 after_model = True          # an identifier without a value: the model (or a misread node)
@@ -398,7 +399,7 @@ class Optimizer:
                         #parameters.append((ParamValueAnalyzer.get_param_info(parameter.left), ParamValueAnalyzer.get_param_info(parameter.right)))
                         extracted_params.append((ParamValueAnalyzer.get_param_info(parameter.left),ParamValueAnalyzer.get_param_info(parameter.right)))
                     parameters = []
-                    for extracted_param in self._name_positional_area(str(component.name), extracted_params):
+                    for extracted_param in self._name_positional_area(str(component.name), extracted_params, comp_master or ""):
                         # Check if param ia really a param for the given component
                         if self._is_really_a_param(extracted_param, str(component.name)):
                             parameters.append(extracted_param)

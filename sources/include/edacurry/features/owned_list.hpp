@@ -142,9 +142,11 @@ public:
     {
         for (auto it = _objects.begin(); it != _objects.end(); ++it) {
             if ((*it) == object) {
-                (*it)->setParent(owner_type());
+                // Keep the object: after erase() the iterator points to the next one, or past the end.
+                value_type removed = *it;
+                removed->setParent(owner_type());
                 _objects.erase(it);
-                return (*it);
+                return removed;
             }
         }
         return nullptr;

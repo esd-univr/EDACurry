@@ -1358,6 +1358,42 @@ Any ELDOFrontend::visitGlobal_declarations(ELDOParser::Global_declarationsContex
     return visitChildren(ctx);
 }
 
+/// @brief Moves the optional nodes and the model of a diode or a bipolar transistor out of its parameters.
+/// @details The grammar reads two nodes for a diode and three for a bipolar transistor,
+/// so the names written after them ended up among the parameters, without a value, and
+/// the master stayed empty: `Q1 c b e s LATPNP M=8` gave the nodes c b e and the
+/// parameters `s`, `LATPNP` and `M=8`. A grammar rule cannot tell a node from a model,
+/// since both are names. As SPICE writes them, the leading names without a value are the
+/// optional nodes followed by the model: the last one is the model, the ones before it
+/// are nodes (substrate, then thermal node, for a transistor). `OFF` is a keyword, not a
+/// name. A numeric fourth node, read as a number, stays among the parameters as before.
+static void move_nodes_and_model(const std::shared_ptr<structure::Component> &component)
+{
+    const DeviceType type = component->getDeviceType();
+    if (((type != dev_diode) && (type != dev_bjt)) || !component->getMaster().empty())
+        return;
+    std::vector<std::shared_ptr<structure::Parameter>> names;
+    for (size_t i = 0; i < component->parameters.size(); ++i) {
+        const auto parameter  = component->parameters[i];
+        const auto identifier = std::dynamic_pointer_cast<structure::Identifier>(parameter->getLeft());
+        if (!identifier || parameter->getRight() || parameter->getHideName() || (parameter->getType() != param_assign) ||
+            (utility::to_lower(identifier->getName()) == "off"))
+            break;
+        names.push_back(parameter);
+    }
+    // `Dxx NP NN MNAME` and `Qxx NC NB NE [NS] [TH] MNAME`.
+    const size_t most = (type == dev_bjt) ? 3 : 1;
+    if (names.empty() || (names.size() > most))
+        return;
+    Factory factory;
+    for (size_t i = 0; i + 1 < names.size(); ++i) {
+        component->nodes.push_back(factory.node(std::dynamic_pointer_cast<structure::Identifier>(names[i]->getLeft())->getName()));
+        component->parameters.remove(names[i]);
+    }
+    component->setMaster(std::dynamic_pointer_cast<structure::Identifier>(names.back()->getLeft())->getName());
+    component->parameters.remove(names.back());
+}
+
 Any ELDOFrontend::visitComponent(ELDOParser::ComponentContext *ctx)
 {
 #if 0
@@ -1368,7 +1404,10 @@ Any ELDOFrontend::visitComponent(ELDOParser::ComponentContext *ctx)
         std::cout << "+" << token->getText();
     }
 #endif
-    return this->advance_visit(ctx, _factory.component("", ""));
+    auto component = _factory.component("", "");
+    auto result    = this->advance_visit(ctx, component);
+    move_nodes_and_model(component);
+    return result;
 }
 
 Any ELDOFrontend::visitComponent_type(ELDOParser::Component_typeContext *ctx)
