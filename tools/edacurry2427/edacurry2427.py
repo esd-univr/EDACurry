@@ -48,6 +48,7 @@ if __name__ == '__main__':
     parser.add_argument("--headless", action="store_true", help="Run the campaign without the dashboard, with plain progress lines (automatic when the output is not a terminal)")
     parser.add_argument("--workers", type=int, default=None, help="Number of simulation processes (default: one per CPU core); each runs ngspice with one thread")
     parser.add_argument("--restart", action="store_true", help="Archive the stored simulation results under a time-stamped name and simulate the campaign from the beginning")
+    parser.add_argument("--no-llm", action="store_true", help="Do not ask the LLM, whatever the manifest says (e.g. to run the analysis again and apply the review decisions)")
     args = parser.parse_args()
     if not args.universe_only and (args.input is None or args.timeout is None):
         parser.error("-i/--input and -t/--timeout are required unless --universe-only is given")
@@ -111,12 +112,22 @@ if __name__ == '__main__':
         print(f"> {var}")
     print("\n")
 
-    # Retrieving llm api key
-    llm_triage = bool(manifest_data.get("llm_triage", True))
+    # Retrieving llm api key. The LLM is optional: its manager is created by the analyzer only when triage is enabled
+    # and some defect needs it, and only then the token is used. An analysis that finds every triage file in place
+    # (e.g. a run that applies the review decisions) needs neither.
+    llm_triage = bool(manifest_data.get("llm_triage", True)) and not args.no_llm
     github_token = manifest_data.get("github_token")
-    if llm_triage and not github_token:
-        raise ValueError("[EDACURRY2427] Unable to get GitHub token from manifest (required when llm_triage is enabled)")
+    if llm_triage and not github_token and not args.universe_only:
+        print("[EDACURRY2427] WARNING: LLM triage is enabled but the manifest has no 'github_token': undetected and unknown "
+              "defects without a triage file will not be sent to the LLM")
     print(f"[EDACURRY2427] LLM triage {'enabled' if llm_triage else 'disabled'}\n")
+
+    # A potentially/structurally undetectable classification proposed by the LLM is applied only after a person has
+    # confirmed it in output/llm_review.csv, unless the manifest asks otherwise; the Summary then declares it
+    accept_unreviewed_llm = bool(manifest_data.get("accept_unreviewed_llm_classification", False))
+    if accept_unreviewed_llm:
+        print("[EDACURRY2427] WARNING: accept_unreviewed_llm_classification is true: classifications proposed by the LLM "
+              "are applied without review\n")
 
     # Retrieving timeout
     timeout = None
@@ -305,7 +316,10 @@ if __name__ == '__main__':
 
     # Running analyzer
     print("[EDACURRY2427] Loading analyzer...")
-    analyzer = Analyzer(defect_universe, tolerance_lim, cmp_vars, simulation_results, github_token, circuit_filename, entry_point_filename, ngspice_netlists_dir, output_dir, llm_triage, manifest_data.get("test_limits"))
+    analyzer = Analyzer(defect_universe, tolerance_lim, cmp_vars, simulation_results, github_token, circuit_filename, entry_point_filename, ngspice_netlists_dir, output_dir, llm_triage, manifest_data.get("test_limits"),
+                        accept_unreviewed_llm_classification=accept_unreviewed_llm, instance_paths=instance_paths)
+    # Besides the status of each defect, the analysis writes the potentially/structurally undetectable flags into the
+    # Defect Universe Details saved above (Recommendation 3.1s) and brings output/llm_review.csv up to date
     analyzer.analyze()
     print("[EDACURRY2427] Done\n")
 
@@ -327,8 +341,12 @@ if __name__ == '__main__':
     print("[EDACURRY2427] Done\n")
 
 
-    # Generating final defect coverage report
-    coverage_report_builder = CoverageReportBuilder(manifest_data, defect_universe)
+    # Generating final defect coverage report. Besides manifest and universe it gets the facts of the analysis (files
+    # used, review file, proposals waiting) with the name of the netlist given by the user, which the Summary states
+    # (Rule 3.7a), and the Defect Universe Details, which hold the justifications of the zero-weight defects (Rule 3.1m)
+    analysis_info = analyzer.get_analysis_info()
+    analysis_info["original_netlist_file"] = str(content_dir/raw_circuit_filename)
+    coverage_report_builder = CoverageReportBuilder(manifest_data, defect_universe, analysis_info, defect_universe_details)
     coverage_report_file = output_dir/"coverage_report.txt"
     print(f"[EDACURRY2427] Writing final coverage report into {coverage_report_file}...")
     try:
@@ -337,6 +355,13 @@ if __name__ == '__main__':
             print("[EDACURRY2427] Done\n")
     except Exception as e:
         print(f"[EDACURRY2427] An error occurred while writing the final coverage report: {e}\n")
+
+    # What is left to a person: the proposals of the LLM that wait for a decision
+    if analysis_info.get("pending_proposals"):
+        print(f"[EDACURRY2427] {analysis_info['pending_proposals']} potentially/structurally undetectable classifications proposed by the LLM await review.")
+        print(f"[EDACURRY2427] Open {analysis_info['review_file']}, write 'confirmed' or 'rejected' in the review_status column (and your name in 'reviewer'),")
+        print("[EDACURRY2427] then run the tool again with the same arguments: the stored simulation results are reused and only the analysis is repeated.")
+        print("[EDACURRY2427] Answer N to the next question to keep those results.\n")
 
     # Headless run: there is nobody to answer, and the temporary directories hold the campaign results
     if campaign_director.headless:

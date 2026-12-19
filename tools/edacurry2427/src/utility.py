@@ -112,6 +112,24 @@ class DefectRecord:
     _detection_status: DetectionStatus                              # defect detection status. Default is unsimulated (Rule 3.3f)
     _suggested_remediation: Optional[str]                           # suggestions to detect undetectable defects
 
+    # Fields written by the Analyzer after the campaign. They are separate from the fields above so that the files
+    # read by other scripts keep their keys: see get_info().
+    _unknown_cause: Optional[str]                                   # "simulator", "computer" or "test" for an unknown
+                                                                    # status, decided by the tool (Recommendation 3.3m)
+    _unknown_detail: Optional[str]                                  # the evidence for the cause (message of the log)
+    _unsimulated_detail: Optional[str]                              # why a simulation was not attempted (Rule 3.3f)
+    _reason_code: Optional[str]                                     # reason of an applied potentially/structurally
+                                                                    # undetectable label (closed lists of Rules 3.4d, e)
+    _category_explanation: Optional[str]                            # explanation that some of those reasons require
+    _label_source: Optional[str]                                    # "engineer" or "llm": who wrote the triage file
+    _label_status: Optional[str]                                    # what the tool did with the triage file
+    _label_note: Optional[str]                                      # why a triage file was not applied
+    _llm_generated_text: bool                                       # True if the record carries text written by an LLM
+    _llm_review_status: Optional[str]                               # review state of that text (see review.py)
+    _pending_llm_proposal: Optional[dict]                           # LLM proposal that no person has confirmed yet
+    _reviewer: Optional[str]                                        # who confirmed or rejected the LLM proposal
+    _reviewer_note: Optional[str]                                   # note of the reviewer
+
 
     def __init__ (self, id, component_category, type, instance_name, node_terminals, model_name, multiplier, weight, collapsed,
                   merged, zero_weight_justification):
@@ -146,8 +164,31 @@ class DefectRecord:
                 self._0_weight_justification = zero_weight_justification
             self._detection_status = DetectionStatus.UNSIMULATED
             self._suggested_remediation = None
+            self.reset_analysis()
         except (Exception) as e:
             raise Exception(f"[DefectRecord] Initialization error: {e}\n")
+
+
+    # Back to the state before any analysis: default status "unsimulated" (Rule 3.3f, NOTE 2) and no label. The
+    # Analyzer calls it first, so that analysing the same universe twice gives the same records.
+    def reset_analysis(self):
+        self._detection_status = DetectionStatus.UNSIMULATED
+        self._undetectability_reason = None
+        self._technical_reason = None
+        self._suggested_remediation = None
+        self._unknown_cause = None
+        self._unknown_detail = None
+        self._unsimulated_detail = None
+        self._reason_code = None
+        self._category_explanation = None
+        self._label_source = None
+        self._label_status = None
+        self._label_note = None
+        self._llm_generated_text = False
+        self._llm_review_status = None
+        self._pending_llm_proposal = None
+        self._reviewer = None
+        self._reviewer_note = None
 
 
     def set_technical_reason(self, reason : str):
@@ -168,6 +209,70 @@ class DefectRecord:
 
     def set_undetectability_reason(self, undetectability_reason : str):
         self._undetectability_reason = TechnicalReason.from_str(undetectability_reason)
+
+
+    def get_undetectability_reason(self) -> Optional[str]:
+        return self._undetectability_reason.value if self._undetectability_reason else None
+
+
+    # Cause of an "unknown" status, one of UNKNOWN_CAUSES, with the evidence found in the saved result. The tool
+    # decides it from the run (Recommendation 3.3m and its NOTE): no label can change it.
+    UNKNOWN_CAUSES = ("simulator", "computer", "test")
+
+    def set_unknown_cause(self, cause : str, detail : Optional[str] = None):
+        if cause not in self.UNKNOWN_CAUSES:
+            raise ValueError(f"'{cause}' is not a cause of an unknown status: use one of {self.UNKNOWN_CAUSES}")
+        self._unknown_cause = cause
+        self._unknown_detail = detail
+
+
+    def get_unknown_cause(self) -> Optional[str]:
+        return self._unknown_cause
+
+
+    def set_unsimulated_detail(self, detail : Optional[str]):
+        self._unsimulated_detail = detail
+
+
+    # Reason, from the closed lists of Rules 3.4d and 3.4e, of the label set with set_undetectability_reason(), and
+    # the explanation that some reasons require. Checking the code against the lists is the caller's job (review.py).
+    def set_reason_code(self, reason_code : Optional[str], category_explanation : Optional[str] = None):
+        self._reason_code = reason_code
+        self._category_explanation = category_explanation or None
+
+
+    def get_reason_code(self) -> Optional[str]:
+        return self._reason_code
+
+
+    # Who wrote the triage file of this defect and what the tool did with it
+    def set_label_info(self, source : Optional[str], status : Optional[str], note : Optional[str] = None):
+        self._label_source = source
+        self._label_status = status
+        self._label_note = note
+
+
+    LLM_REVIEW_STATUSES = ("unreviewed", "confirmed", "rejected", "rejected_by_tool", "accepted_without_review")
+
+    # Every record that carries text written by an LLM says so, with the state of its review by a person
+    def set_llm_provenance(self, llm_generated_text : bool, review_status : Optional[str]):
+        if review_status is not None and review_status not in self.LLM_REVIEW_STATUSES:
+            raise ValueError(f"'{review_status}' is not a review status: use one of {self.LLM_REVIEW_STATUSES}")
+        self._llm_generated_text = bool(llm_generated_text)
+        self._llm_review_status = review_status
+
+
+    def set_pending_llm_proposal(self, proposal : Optional[dict]):
+        self._pending_llm_proposal = dict(proposal) if proposal else None
+
+
+    def get_pending_llm_proposal(self) -> Optional[dict]:
+        return self._pending_llm_proposal
+
+
+    def set_review(self, reviewer : Optional[str], reviewer_note : Optional[str]):
+        self._reviewer = reviewer or None
+        self._reviewer_note = reviewer_note or None
 
 
     def get_type(self) -> DefectType:
@@ -197,7 +302,21 @@ class DefectRecord:
             "detection_status": self._detection_status,
             "undetectability_reason": undet_reason,
             "technical_reason": self._technical_reason,
-            "suggested_remediation": self._suggested_remediation
+            "suggested_remediation": self._suggested_remediation,
+            # Keys added after the existing ones, which keep their names, order and meaning
+            "unknown_cause": self._unknown_cause,
+            "unknown_detail": self._unknown_detail,
+            "unsimulated_detail": self._unsimulated_detail,
+            "reason_code": self._reason_code,
+            "category_explanation": self._category_explanation,
+            "label_source": self._label_source,
+            "label_status": self._label_status,
+            "label_note": self._label_note,
+            "llm_generated_text": self._llm_generated_text,
+            "llm_review_status": self._llm_review_status,
+            "pending_llm_proposal": self._pending_llm_proposal,
+            "reviewer": self._reviewer,
+            "reviewer_note": self._reviewer_note
         }
         return dr_dict
 
