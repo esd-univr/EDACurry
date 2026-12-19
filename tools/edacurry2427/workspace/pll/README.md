@@ -33,3 +33,13 @@ These sources are **not original work of the EDACurry project**. They are derive
 
 `tb_pll.hsp` is unchanged (line endings only). Note that the reference defect lists in `PLL/ref/` upstream (released
 in December 2021) describe netlist release 2.0 (commit `d11bf56`); release 2.1 removed and renamed some devices.
+
+## Net-tie resistors
+
+The netlist contains 78 resistors of 1 µΩ that only join two nets (`R='1u'` inside the logic cells). The tool gives
+them defects like any other resistor, because it does not take small passive elements as parasitics: Recommendation
+3.1o of IEEE Std 2427-2025 is listed as not exercised in the Defect Coverage Summary. In the defect universe they
+count for 78 shorts, 78 opens and 156 parametric defects. With the resistor weights of the tool (short: 800 Ω / R)
+each of these shorts weighs 8·10⁸, so the 78 of them would carry almost all the short weight of the circuit. A
+fault-simulation campaign on this circuit should not count them: the manifest key `excluded_target` records the
+elements it names as `No_2427_defect` with their rationale (Rule 3.1f).

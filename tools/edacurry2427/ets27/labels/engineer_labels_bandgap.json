@@ -1,0 +1,394 @@
+[
+  {
+    "defect_id": "D2",
+    "instance_name": "bandgap.M78",
+    "defect_type": "short",
+    "terminals": [
+      "D",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D15",
+    "instance_name": "bandgap.M77",
+    "defect_type": "short",
+    "terminals": [
+      "D",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D31",
+    "instance_name": "bandgap.M74",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D57",
+    "instance_name": "bandgap.M62",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D70",
+    "instance_name": "bandgap.M65",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D96",
+    "instance_name": "bandgap.M69",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D126",
+    "instance_name": "bandgap.M47",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D156",
+    "instance_name": "bandgap.M61",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D169",
+    "instance_name": "bandgap.M49",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D182",
+    "instance_name": "bandgap.M48",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D195",
+    "instance_name": "bandgap.M55",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D208",
+    "instance_name": "bandgap.M70",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D302",
+    "instance_name": "bandgap.M90",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D319",
+    "instance_name": "bandgap.M75",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D370",
+    "instance_name": "bandgap.M84",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D387",
+    "instance_name": "bandgap.M51",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D426",
+    "instance_name": "bandgap.M50",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D439",
+    "instance_name": "bandgap.M27",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D469",
+    "instance_name": "bandgap.M56",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D482",
+    "instance_name": "bandgap.M88",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D499",
+    "instance_name": "bandgap.M63",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D516",
+    "instance_name": "bandgap.M86",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D533",
+    "instance_name": "bandgap.M87",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D567",
+    "instance_name": "bandgap.M83",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkpanalog and inh_hsupanalog are the rail and the bulk node of the same well; in the test bench R2 (1 mOhm) ties inh_bulkpanalog to inh_hsupanalog, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D824",
+    "instance_name": "bandgap.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "C",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D834",
+    "instance_name": "bandgap.Q0",
+    "defect_type": "short",
+    "terminals": [
+      "C",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D847",
+    "instance_name": "bandgap.Q3",
+    "defect_type": "short",
+    "terminals": [
+      "C",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D857",
+    "instance_name": "bandgap.Q2",
+    "defect_type": "short",
+    "terminals": [
+      "C",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Nodes inh_bulkn and inh_lSup are the rail and the bulk node of the same well; in the test bench R0 (1 mOhm) ties inh_bulkn to inh_lSup, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  }
+]

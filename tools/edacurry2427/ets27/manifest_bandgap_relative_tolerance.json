@@ -1,0 +1,33 @@
+{
+    "dut": "bandgap",
+    "dialect": "hspice",
+    "tolerance_limit": 5,
+    "cmp_vars": [
+        "v_bg_val"
+    ],
+    "include_bulk_opens": true,
+    "perform_optimization": {
+        "merge": true,
+        "collapse": true
+    },
+    "excluded_target": {
+        "contents": [],
+        "components": [
+            {
+                "name": null,
+                "exclusion_reason": null
+            }
+        ],
+        "parameters": [
+            {
+                "name": null,
+                "exclusion_reason": null
+            }
+        ]
+    },
+    "process_model": {
+        "pdk_name": "adsbenchmark generic models (PTM MOSFETs, bip_nom BJTs)",
+        "corner": "typical"
+    },
+    "llm_triage": false
+}
