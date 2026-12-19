@@ -420,12 +420,18 @@ class _Worker:
         self.crash_text = None
 
 
+def outcome_text(simulated : int, incomplete : int, timeouts : int, crashes : int, not_attempted : int) -> str:
+    return (f"{simulated} simulated, {incomplete} of them without all the compared measurements, {timeouts} time-outs, "
+            f"{crashes} simulator crashes, {not_attempted} not simulated")
+
+
 # Counters of a campaign, for the dashboard title and the headless progress lines
 class _Progress:
     def __init__(self, total : int, reused : int = 0):
         self.total = total
         self.reused = reused
-        self.completed = 0                  # simulations ended with a result
+        self.completed = 0                  # simulations that ran to their end
+        self.incomplete = 0                 # of which: without a value for one or more of the compared measurements
         self.timeouts = 0
         self.simulation_errors = 0
         self.not_attempted = 0
@@ -440,6 +446,8 @@ class _Progress:
             self.simulation_errors += 1
         else:
             self.completed += 1
+            if result.get("incomplete"):
+                self.incomplete += 1
 
     @property
     def simulated_now(self) -> int:
@@ -455,9 +463,14 @@ class _Progress:
     def title(self) -> str:
         return f"Campaign Status: {min(self.processed, self.total)}/{self.total} processed"
 
+    # The outcomes of the simulations of this run. A simulation that the solver abandons (e.g. "timestep too small")
+    # ends normally for the simulator library: it is counted as simulated, and among those without all the compared
+    # measurements, which the analysis will report as unknown. A crash is a simulator process that died.
+    def outcome_text(self) -> str:
+        return outcome_text(self.completed, self.incomplete, self.timeouts, self.simulation_errors, self.not_attempted)
+
     def line(self, running : int) -> str:
-        text = (f"{self.processed}/{self.total} defects processed ({self.completed} simulated, {self.timeouts} time-outs, "
-                f"{self.simulation_errors} simulator errors, {self.not_attempted} not simulated")
+        text = (f"{self.processed}/{self.total} defects processed ({self.outcome_text()}")
         if self.reused:
             text += f", {self.reused} reused"
         text += f"), {running} running, elapsed {format_hms(self.elapsed())}"
@@ -515,6 +528,9 @@ class CampaignDirector:
         self._worker_count = int(workers) if workers is not None else self._cpu_count
         self._results_dir = Path(results_dir).resolve() if results_dir is not None else None
         self._cmp_vars = list(cmp_vars) if cmp_vars else []
+        # Compared measurements that the golden simulation produces: a defect simulation without one of them is
+        # counted apart in the progress lines. Until a golden simulation is known, all of them.
+        self._compared_vars = list(self._cmp_vars)
         self.headless = self._decide_headless(headless)
         self._progress_interval = float(progress_interval)
         self._manager = None
@@ -893,14 +909,18 @@ class CampaignDirector:
                 # Written at once: an interrupted campaign keeps every simulation already done
                 if self._store is not None:
                     self._store.write_result(result)
-                report_holder[result["target"]] = result if keep_results else self._summary(result)
-                progress.record(result)
+                summary = self._summarize(result)
+                report_holder[result["target"]] = result if keep_results else summary
+                progress.record(summary)
                 if result.get("simulation_attempted") is False:
                     self._say(f"{result['target']}: not simulated ({result.get('error')})")
                 elif result.get("timeout_limit_exceeded"):
                     self._say(f"{result['target']}: time-out after {result.get('timeout_s')} s")
                 elif result.get("simulation_error"):
                     self._say(f"{result['target']}: the simulator stopped without a result ({result.get('error') or 'see the log in the result file'})")
+                elif summary.get("incomplete"):
+                    self._say(f"{result['target']}: simulation ended without all the compared measurements (the solver gave up, "
+                              f"or a measurement failed: see the log in the result file)")
 
             def on_tick():
                 since_last = time.monotonic() - self._last_progress_line
@@ -995,8 +1015,7 @@ class CampaignDirector:
             raise errors[0]
 
         if defects and self._print_progress:
-            self._say(f"campaign completed in {format_hms(progress.elapsed())}: {progress.completed} simulated, {progress.timeouts} time-outs, "
-                      f"{progress.simulation_errors} simulator errors, {progress.not_attempted} not simulated")
+            self._say(f"campaign completed in {format_hms(progress.elapsed())}: {progress.outcome_text()}")
         print("[CampaignDirector::run_campaign] Campaign completed\n")
 
         self._clean_tmp_files(True)
@@ -1229,6 +1248,7 @@ class CampaignDirector:
                       f"no defect can be detected through these measurements", flush=True)
             meta["golden"] = {"reused": golden_reused, "duration_s": golden.get("duration_s"), "timeout_s": golden.get("timeout_s"),
                               "missing_measures": missing_measures}
+            self._compared_vars = [var for var in self._cmp_vars if var not in missing_measures] or list(self._cmp_vars)
             store.write_meta()
 
             # ---- which defects still need a simulation
@@ -1250,7 +1270,7 @@ class CampaignDirector:
                     rerun["timeout"] += 1
                     to_run.append(defect)
                 else:
-                    index[identifier] = self._summary(stored)
+                    index[identifier] = self._summarize(stored)
             reused = len(identifiers) - len(to_run)
             session.update({"reused": reused, "to_simulate": len(to_run), "rerun_timeouts": rerun["timeout"],
                             "rerun_not_attempted": rerun["not_attempted"], "rerun_unusable": rerun["unusable"]})
@@ -1300,9 +1320,21 @@ class CampaignDirector:
 
         counts = meta["counts"]
         print(f"[CampaignDirector::run] {counts['results']}/{counts['defects']} results found. OK to proceed "
-              f"({counts['simulated']} simulated, {counts['timeouts']} time-outs, {counts['simulation_errors']} simulator errors, "
-              f"{counts['not_attempted']} not simulated)\n", flush=True)
+              f"({outcome_text(counts['simulated'], counts['incomplete'], counts['timeouts'], counts['simulation_errors'], counts['not_attempted'])})\n", flush=True)
         return meta
+
+    # A result without its log, plus what the log says about the compared measurements ("incomplete": the simulation
+    # ran to its end, for the simulator library, without a value for one or more of them)
+    def _summarize(self, result : dict) -> dict:
+        summary = self._summary(result)
+        incomplete = False
+        if result.get("simulation_attempted") is not False and not result.get("timeout_limit_exceeded") and not result.get("simulation_error"):
+            text = result.get("simulation_result") or ""
+            if not isinstance(text, str):
+                text = str(text)
+            incomplete = any(extract_metric_value(text, var) is None for var in self._compared_vars)
+        summary["incomplete"] = incomplete
+        return summary
 
     # A result without its log
     @staticmethod
@@ -1318,7 +1350,7 @@ class CampaignDirector:
 
     @staticmethod
     def _count_results(identifiers : list, index : dict) -> dict:
-        counts = {"defects": len(identifiers), "results": 0, "simulated": 0, "timeouts": 0, "simulation_errors": 0, "not_attempted": 0}
+        counts = {"defects": len(identifiers), "results": 0, "simulated": 0, "incomplete": 0, "timeouts": 0, "simulation_errors": 0, "not_attempted": 0}
         for identifier in identifiers:
             result = index.get(identifier)
             if result is None:
@@ -1332,4 +1364,5 @@ class CampaignDirector:
                 counts["simulation_errors"] += 1
             else:
                 counts["simulated"] += 1
+                counts["incomplete"] += bool(result.get("incomplete"))
         return counts

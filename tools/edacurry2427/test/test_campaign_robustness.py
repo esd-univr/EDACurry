@@ -5,8 +5,9 @@ result (NOTE 1 of Rule 3.3f).
 - the golden simulation that times out, fails or measures nothing stops the campaign before any defect;
 - an error while injecting a defect, or a worker process that dies, gives a result that says so and the campaign goes on;
 - a campaign in which no simulation at all could be started stops with an error instead of going on to a report;
-- a time-out is decided by the watchdog on the duration of each simulation, and a second pass with a longer time-out
+- a time-out is decided by the watchdog on the duration of each simulation, and a run with a longer time-out
   simulates again only the defects that timed out;
+- the counters of a campaign tell a simulation that gave every compared measurement from one that did not;
 - stored results are reused only for the same campaign signature (defects, netlist, testbench, model files, simulator),
   and never deleted: an explicit restart archives them;
 - before the analysis every defect has exactly one result.
@@ -102,7 +103,7 @@ def test_worker_failures_do_not_stop_the_campaign():
         toy = len(bench.universe)
         assert toy == len(lib.TOY_REFERENCE) and [lib.identity_of(defect) for defect in bench.universe] == \
             [entry[:3] for entry in lib.TOY_REFERENCE.values()]
-        assert meta["counts"] == {"defects": toy + 3, "results": toy + 3, "simulated": toy + 1, "timeouts": 0,
+        assert meta["counts"] == {"defects": toy + 3, "results": toy + 3, "simulated": toy + 1, "incomplete": 0, "timeouts": 0,
                                   "simulation_errors": 0, "not_attempted": 2}, meta["counts"]
         assert bench.result_ids() == set(lib.ids_of(universe))
         # Injection error: no simulation was attempted, with the error text; the old keys are still there
@@ -144,7 +145,7 @@ def test_campaign_without_any_simulation_stops():
         # The campaign is marked as failed; the results, which say why, are kept, and the next run tries again
         meta = load_campaign_meta(bench.results)
         assert meta["status"] == "failed" and meta["sessions"][-1]["status"] == "failed"
-        assert meta["counts"] == {"defects": 3, "results": 3, "simulated": 0, "timeouts": 0, "simulation_errors": 0,
+        assert meta["counts"] == {"defects": 3, "results": 3, "simulated": 0, "incomplete": 0, "timeouts": 0, "simulation_errors": 0,
                                   "not_attempted": 3}, meta["counts"]
         assert bench.result_ids() == {"DX0", "DX1", "DX2"} and (bench.results / "golden_report.json").exists()
         assert all(bench.result(i)["simulation_attempted"] is False and bench.result(i)["error"] for i in bench.result_ids())
@@ -330,11 +331,45 @@ def test_progress_counters():
     assert progress.title() == "Campaign Status: 5/5 processed"
     assert (progress.completed, progress.timeouts, progress.not_attempted, progress.simulation_errors) == (1, 1, 1, 1)
     line = progress.line(0)
-    assert "5/5 defects processed (1 simulated, 1 time-outs, 1 simulator errors, 1 not simulated, 1 reused)" in line, line
+    assert "5/5 defects processed (1 simulated, 0 of them without all the compared measurements, 1 time-outs, 1 simulator crashes, 1 not simulated, 1 reused)" in line, line
+
+
+def test_outcome_counters():
+    # A simulation that the solver abandons ends normally for the simulator library: it is counted as simulated and,
+    # apart, among those without all the compared measurements (the analysis reports them as unknown). A crash of the
+    # simulator process is another count.
+    with tempfile.TemporaryDirectory() as d:
+        director = lib.Bench(Path(d), "toy", lib.TOY_NETLIST, lib.TOY_TOP, lib.TOY_CMP_VARS).director()
+        all_measures = "".join(f"{var}               =  1.000000e+00 from=  5.0e-06 to=  2.0e-05\n" for var in lib.TOY_CMP_VARS)
+        results = [
+            {"target": "a", "timeout_limit_exceeded": False, "simulation_result": all_measures},
+            {"target": "b", "timeout_limit_exceeded": False, "simulation_result": all_measures.replace("v_sub", "v_other")},
+            {"target": "c", "timeout_limit_exceeded": False, "simulation_result":
+                "stderr doAnalyses: TRAN:  Timestep too small; time = 1e-06, timestep = 1.25e-18: trouble with node \"n1\"\n"
+                "stderr run simulation(s) aborted\n"},
+            {"target": "d", "timeout_limit_exceeded": True, "simulation_result": ""},
+            {"target": "e", "timeout_limit_exceeded": False, "simulation_error": True, "simulation_result": ""},
+            {"target": "f", "timeout_limit_exceeded": False, "simulation_attempted": False, "simulation_result": ""},
+        ]
+        summaries = [director._summarize(result) for result in results]
+        assert [summary["incomplete"] for summary in summaries] == [False, True, True, False, False, False], summaries
+        assert all("simulation_result" not in summary for summary in summaries)
+        progress = _Progress(6)
+        for summary in summaries:
+            progress.record(summary)
+        assert (progress.completed, progress.incomplete, progress.timeouts, progress.simulation_errors, progress.not_attempted) == (3, 2, 1, 1, 1)
+        line = progress.line(0)
+        assert "6/6 defects processed (3 simulated, 2 of them without all the compared measurements, 1 time-outs, 1 simulator crashes, 1 not simulated)" in line, line
+        counts = director._count_results(list("abcdef"), {summary["target"]: summary for summary in summaries})
+        assert counts == {"defects": 6, "results": 6, "simulated": 3, "incomplete": 2, "timeouts": 1, "simulation_errors": 1, "not_attempted": 1}, counts
+        # A measurement that the defect-free simulation does not give either is not compared, hence not missing
+        director._compared_vars = [var for var in lib.TOY_CMP_VARS if var != "v_sub"]
+        assert [director._summarize(result)["incomplete"] for result in results[:3]] == [False, False, True]
 
 
 TESTS = [
     test_progress_counters,
+    test_outcome_counters,
     test_golden_failure_stops_the_campaign,
     test_worker_failures_do_not_stop_the_campaign,
     test_campaign_without_any_simulation_stops,

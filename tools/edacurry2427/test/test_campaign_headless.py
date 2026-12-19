@@ -92,7 +92,7 @@ def test_toy_campaign_headless():
         assert not CONTROL_CODES.search(run.stdout), repr(CONTROL_CODES.search(run.stdout))
         # Plain progress lines with counts and elapsed time
         assert f"[CampaignDirector] simulating {total} defects on 2 worker processes, one simulator thread each, time-out 60 s (headless)" in run.stdout
-        assert re.search(rf"\[CampaignDirector\] campaign completed in \d+:\d\d:\d\d: {total} simulated, 0 time-outs, 0 simulator errors, 0 not simulated", run.stdout)
+        assert re.search(rf"\[CampaignDirector\] campaign completed in \d+:\d\d:\d\d: {total} simulated, 0 of them without all the compared measurements, 0 time-outs, 0 simulator crashes, 0 not simulated", run.stdout)
         # The defects are those of the reference, each with its id, and have its detection status
         found = statuses(tool, "toy")
         details = json.loads((workspace / "output" / "defect_coverage_details.json").read_text())

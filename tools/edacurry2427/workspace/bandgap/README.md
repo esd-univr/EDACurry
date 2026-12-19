@@ -168,6 +168,9 @@ for each defect), `tmp_logs/` (removed at the end of a campaign).
   time-out it was simulated with (`timeout_s`); the Summary states them.
 - A defect whose simulation could not be started (`simulation_attempted: false`, e.g. an injection error) is tried again
   at the next run. A simulation that the simulator did not complete is a result (status unknown) and is not repeated.
+- The progress lines count the simulations that ran to their end and, among them, those without all the compared
+  measurements (the solver gave up, or a measurement failed: they become unknown), the time-outs, the crashes of the
+  simulator process and the defects that could not be simulated.
 - The campaign stops with an error, before the analysis, when the defect-free simulation gives no valid reference
   (failure, time-out, none of `cmp_vars` in its output), when a result is missing or belongs to no defect of the
   campaign, and when no simulation at all could be started.
