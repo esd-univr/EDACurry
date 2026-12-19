@@ -22,6 +22,7 @@ import requests
 import sys
 import collections
 from .campaign_store import load_campaign_meta
+from .second_pass import entry_point_differences
 
 # The dashboard is optional: without Textual, or without a terminal, the triage runs with plain progress lines
 try:
@@ -487,6 +488,8 @@ class Analyzer:
         self._pool = None
         self._manager = None
         self._dashboard_app = None
+        # Second pass of the campaign, when the manifest declares one (see set_second_pass)
+        self._second_pass = None
 
         # Facts of the last analysis for the Defect Coverage Summary (see get_analysis_info)
         self._analysis_info = {}
@@ -534,7 +537,7 @@ class Analyzer:
                             request["golden_log"],
                             request["defect_log"],
                             self._circuit_netlist_content,
-                            self._entry_point_content,
+                            request.get("entry_point_content") or self._entry_point_content,
                             self._triage_output_dir,
                             llama_server_url
                         ),
@@ -646,8 +649,17 @@ class Analyzer:
     # be missing), otherwise golden value +/- tolerance. Without a golden value for at least one variable there is no
     # test to pass or fail: the analysis stops instead of calling every defect undetected.
     def _load_limits(self) -> tuple:
+        gs_file_content, cmp_dict, compared, ignored, golden_outside_limits = self._limits_from(self._golden_report_file)
+        self._analysis_info["compared_vars"] = compared
+        self._analysis_info["ignored_vars"] = ignored
+        self._analysis_info["golden_outside_limits"] = golden_outside_limits
+        return gs_file_content, cmp_dict
+
+    # The limits from one golden report: (its text, {variable: value and limits}, variables with a golden value, variables
+    # without one, variables whose golden value is outside its absolute limits). 'what' names the simulation in messages.
+    def _limits_from(self, golden_report_file, what: str = "nominal", quiet: bool = False) -> tuple:
         try:
-            with open(self._golden_report_file, "r") as gs_file:
+            with open(golden_report_file, "r") as gs_file:
                 gs_file_content = gs_file.read()
         except Exception as e:
             raise Exception(f"[Analyzer::analyze] Unable to access golden report file: {e}")
@@ -666,7 +678,8 @@ class Analyzer:
                     cmp_dict[var]["upper_limit"] = float(hi) if hi is not None else float("inf")
                     if not (cmp_dict[var]["lower_limit"] <= extracted_val <= cmp_dict[var]["upper_limit"]):
                         golden_outside_limits.append(var)
-                        print(f"[Analyzer::analyze] WARNING: defect-free circuit fails the test on '{var}' ({extracted_val}); detection would be meaningless")
+                        if not quiet:
+                            print(f"[Analyzer::analyze] WARNING: defect-free circuit ({what} golden simulation) fails the test on '{var}' ({extracted_val}); detection would be meaningless")
                 else:
                     delta = abs(extracted_val) * (self._tolerance_limit / 100.0)
                     if delta == 0.0:
@@ -674,19 +687,16 @@ class Analyzer:
 
                     cmp_dict[var]["lower_limit"] = extracted_val - delta
                     cmp_dict[var]["upper_limit"] = extracted_val + delta
-            else:
-                print(f"[Analyzer::analyze] Warning: metric '{var}' was not found in nominal golden simulation output and has been ignored")
+            elif not quiet:
+                print(f"[Analyzer::analyze] Warning: metric '{var}' was not found in {what} golden simulation output and has been ignored")
 
         compared = [var for var in self._cmp_vars if cmp_dict[var]["value"] is not None]
         if not compared:
             raise Exception(
                 f"[Analyzer::analyze] FATAL ERROR: none of the compared variables ({', '.join(self._cmp_vars) or 'none given'}) "
-                f"has a value in the golden report {self._golden_report_file}. Without a defect-free reference no defect "
+                f"has a value in the golden report {golden_report_file}. Without a defect-free reference no defect "
                 f"can be called detected or undetected (Rule 3.3d): check the golden simulation and the names in cmp_vars")
-        self._analysis_info["compared_vars"] = compared
-        self._analysis_info["ignored_vars"] = [var for var in self._cmp_vars if var not in compared]
-        self._analysis_info["golden_outside_limits"] = golden_outside_limits
-        return gs_file_content, cmp_dict
+        return gs_file_content, cmp_dict, compared, [var for var in self._cmp_vars if var not in compared], golden_outside_limits
 
     # Values computed by the tool for the prompt of the LLM, so that it does not have to derive them
     def _format_measurements(self, text_res: str, cmp_dict: dict) -> str:
@@ -716,16 +726,93 @@ class Analyzer:
             "defect_log": defect_log if self._llm_triage else "",
         }
 
+    # A saved result, or None if the file cannot be read as one
+    @staticmethod
+    def _read_result(path) -> Optional[dict]:
+        try:
+            with open(path, "r") as f:
+                content = json.load(f)
+        except Exception:
+            return None
+        return content if isinstance(content, dict) and "target" in content else None
+
+    # What one saved result says against the limits of its pass: (outcome, missing variables, log). Outcome:
+    # "not_attempted" (the campaign could not start the simulation), "detected", "undetected", or "unknown" (the
+    # simulation was attempted and did not give every value: Rule 3.3f, Annex C.1.6).
+    def _evaluate_result(self, content: dict, cmp_dict: dict, compared_vars: list) -> tuple:
+        text_res = content.get("simulation_result", "") or ""
+        if not isinstance(text_res, str):
+            text_res = json.dumps(text_res)
+        if content.get("simulation_attempted") is False:
+            return "not_attempted", [], text_res
+        if content.get("timeout_limit_exceeded", False) or content.get("simulation_error", False):
+            return "unknown", list(compared_vars), text_res
+        missing_vars = []
+        for var in self._cmp_vars:
+            if cmp_dict[var]["value"] is None:
+                continue
+            f_value = self._extract_metric_value(text_res, var)
+            if f_value is None:
+                # measurement failed or simulation aborted: no result => unknown (Rule 3.3f, Annex C.1.6)
+                missing_vars.append(var)
+                continue
+            if f_value < cmp_dict[var]["lower_limit"] or f_value > cmp_dict[var]["upper_limit"]:
+                return "detected", missing_vars, text_res
+        return ("unknown" if missing_vars else "undetected"), missing_vars, text_res
+
+    # Outcome of the first pass for every defect that has a result, without touching the records:
+    # {defect id: {"status": "detected" | "undetected" | "unknown" | "not_attempted", "cause": cause of an unknown}}.
+    # The second pass of a campaign selects its defects from it (see second_pass.py).
+    def first_pass_outcomes(self) -> dict:
+        _, cmp_dict, compared_vars, _, _ = self._limits_from(self._golden_report_file, quiet=True)
+        outcomes = {}
+        for identifier in self._defect_universe_dict:
+            content = self._read_result(self._simulation_results_dir / f"{identifier}.json")
+            if content is None or content.get("target") != identifier:
+                continue
+            status, missing_vars, _ = self._evaluate_result(content, cmp_dict, compared_vars)
+            outcomes[identifier] = {"status": status,
+                                    "cause": classify_unknown(content, missing_vars)[0] if status == "unknown" else None}
+        return outcomes
+
+    # Declares the second pass of the campaign to the analysis. selection: {defect id: why}, the defects whose status
+    # comes from the second pass (second_pass.select_defects); results_dir: folder of their results and of the
+    # defect-free simulation of the second pass (not read when the selection is empty); entry_point_path: the second
+    # entry point; description: what the manifest declares (SecondPassConfig.describe), for the Summary.
+    def set_second_pass(self, results_dir, selection: dict, entry_point_path, description: dict = None) -> None:
+        with open(entry_point_path, "r", encoding="utf-8", errors="ignore") as f:
+            entry_point_content = f.read()
+        self._second_pass = {
+            "results_dir": Path(results_dir),
+            "selection": dict(selection),
+            "entry_point_path": Path(entry_point_path),
+            "entry_point_content": entry_point_content,
+            "description": dict(description or {}),
+        }
+
     # Reads the saved results and sets the status of every defect that has one. Returns the triage queue: the
-    # undetected and the unknown defects, with what the tool established about each.
+    # undetected and the unknown defects, with what the tool established about each. A defect selected for the second
+    # pass takes its status from the result of that pass, compared with the defect-free simulation of that pass.
     def _classify_results(self, gs_file_content: str, cmp_dict: dict) -> list:
         triage_requests = []
         ignored_results = []
         not_attempted = 0
-        # Time-out with which each stored result was simulated (key timeout_s of the result). A second pass of the
-        # campaign with a longer time-out simulates again only the time-outs of the first, so one campaign can hold
+        # Time-out with which each stored result was simulated (key timeout_s of the result). A run of the campaign
+        # with a longer time-out simulates again only the time-outs of the run before, so one campaign can hold
         # results obtained with different time-outs: the Summary states them from here, not from the last run.
         result_timeouts = collections.Counter()
+        compared_vars = self._analysis_info["compared_vars"]
+        second = self._second_pass if self._second_pass and self._second_pass["selection"] else None
+        second_timeouts = collections.Counter()
+        first_statuses = {}
+        if second is not None:
+            second_golden_file = second["results_dir"] / "golden_report.json"
+            second_golden, second_cmp_dict, second_compared, _, second_outside = self._limits_from(second_golden_file, what="second pass")
+            if second_compared != compared_vars:
+                raise Exception(
+                    f"[Analyzer::analyze] FATAL ERROR: the defect-free simulation of the second pass ({second_golden_file}) gives a "
+                    f"value for {', '.join(second_compared) or 'no compared variable'}, that of the first pass for "
+                    f"{', '.join(compared_vars)}: the two passes would not apply the same test. Check the second entry point")
         simulation_files = sorted(f for f in os.listdir(self._simulation_results_dir) if f.endswith(".json") and f != "golden_report.json")
 
         for simulation_file in simulation_files:
@@ -740,9 +827,6 @@ class Analyzer:
             # Files of the campaign that are not results of a defect (e.g. campaign_meta.json)
             if not isinstance(content, dict) or "target" not in content:
                 continue
-            text_res = content.get("simulation_result", "") or ""
-            if not isinstance(text_res, str):
-                text_res = json.dumps(text_res)
             target_defect = content["target"]
             # A result of another universe (e.g. the netlist changed after the campaign) says nothing about this one
             if target_defect not in self._defect_universe_dict:
@@ -750,49 +834,54 @@ class Analyzer:
                 continue
             record = self._defect_universe_dict[target_defect].get_record()
 
+            simulation_pass, golden_log, limits, timeouts = 1, gs_file_content, cmp_dict, result_timeouts
+            second_reason, first_status = None, None
+            if second is not None and target_defect in second["selection"]:
+                # What the first pass found is kept in the record, next to the status of the second pass
+                first_status, first_missing, _ = self._evaluate_result(content, cmp_dict, compared_vars)
+                if first_status == "unknown":
+                    first_status = f"unknown ({classify_unknown(content, first_missing)[0]})"
+                elif first_status == "not_attempted":
+                    first_status = "unsimulated"
+                first_statuses[target_defect] = first_status
+                second_file = second["results_dir"] / f"{target_defect}.json"
+                content = self._read_result(second_file)
+                if content is None or content.get("target") != target_defect:
+                    raise Exception(f"[Analyzer::analyze] FATAL ERROR: no usable result of the second pass for @{target_defect} "
+                                    f"({second_file}). Run the tool again to simulate it")
+                simulation_pass, golden_log, limits, timeouts = 2, second_golden, second_cmp_dict, second_timeouts
+                second_reason = second["selection"][target_defect]
+
+            outcome, missing_vars, text_res = self._evaluate_result(content, limits, compared_vars)
+
             # The campaign could not start the simulation (injection or I/O error): the defect was not simulated, and
             # keeps the default status (Rule 3.3f, NOTE 2). "Unknown" is for attempted simulations (NOTE 1).
-            if content.get("simulation_attempted") is False:
+            if outcome == "not_attempted":
                 error = content.get("error") or content.get("error_text") or text_res or "no error text in the result"
                 record.set_unsimulated_detail(f"simulation not attempted: {' '.join(str(error).split())[:300]}")
                 not_attempted += 1
                 continue
 
+            record.set_simulation_pass(simulation_pass, second_reason, first_status)
             if content.get("timeout_s") is not None:
-                result_timeouts[str(content["timeout_s"])] += 1
+                timeouts[str(content["timeout_s"])] += 1
 
-            if content.get("timeout_limit_exceeded", False) or content.get("simulation_error", False):
-                is_detected = False
-                missing_vars = list(self._analysis_info["compared_vars"])
-                is_unknown = True
-            else:
-                is_detected = False
-                missing_vars = []
-                for var in self._cmp_vars:
-                    if cmp_dict[var]["value"] is None:
-                        continue
-
-                    f_value = self._extract_metric_value(text_res, var)
-                    if f_value is None:
-                        # measurement failed or simulation aborted: no result => unknown (Rule 3.3f, Annex C.1.6)
-                        missing_vars.append(var)
-                        continue
-                    if f_value < cmp_dict[var]["lower_limit"] or f_value > cmp_dict[var]["upper_limit"]:
-                        is_detected = True
-                        break
-                is_unknown = bool(missing_vars) and not is_detected
-
-            if is_detected:
+            request = None
+            if outcome == "detected":
                 record.set_detection_status(DetectionStatus.DETECTED)
-            elif is_unknown:
+            elif outcome == "unknown":
                 record.set_detection_status(DetectionStatus.UNKNOWN)
                 # The tool states the cause of every unknown (Recommendation 3.3m), with or without the LLM
                 cause, detail = classify_unknown(content, missing_vars)
                 record.set_unknown_cause(cause, detail)
-                triage_requests.append(self._triage_request(target_defect, "unknown", gs_file_content, text_res, cmp_dict))
+                request = self._triage_request(target_defect, "unknown", golden_log, text_res, limits)
             else:
                 record.set_detection_status(DetectionStatus.UNDETECTED)
-                triage_requests.append(self._triage_request(target_defect, "undetected", gs_file_content, text_res, cmp_dict))
+                request = self._triage_request(target_defect, "undetected", golden_log, text_res, limits)
+            if request is not None:
+                if simulation_pass == 2:
+                    request["entry_point_content"] = second["entry_point_content"]
+                triage_requests.append(request)
 
         if ignored_results:
             print(f"[Analyzer::analyze] Warning: {len(ignored_results)} result files are unreadable or refer to defects that are "
@@ -803,6 +892,31 @@ class Analyzer:
         self._analysis_info["ignored_results"] = len(ignored_results)
         self._analysis_info["not_attempted"] = not_attempted
         self._analysis_info["result_timeouts"] = dict(result_timeouts)
+
+        # Facts of the second pass for the Summary: what was declared, how many defects it covers and why, and what it
+        # changed with respect to the first pass ("<first pass> -> <second pass>": count, per kind of selection)
+        if self._second_pass is not None:
+            declared = self._second_pass
+            info = dict(declared["description"])
+            info.update({
+                "entry_point_file": str(declared["entry_point_path"]),
+                "selected": len(declared["selection"]),
+                "by_reason": dict(collections.Counter(declared["selection"].values())),
+                "differences": entry_point_differences(self._entry_point_path, declared["entry_point_path"]),
+            })
+            if second is not None:
+                transitions = {"model": collections.Counter(), "unknown": collections.Counter()}
+                for identifier, reason in second["selection"].items():
+                    final = str(self._defect_universe_dict[identifier].get_record().get_detection_status())
+                    transitions[reason.split(":", 1)[0]][f"{first_statuses.get(identifier, 'no result')} -> {final}"] += 1
+                info.update({
+                    "results_dir": str(second["results_dir"]),
+                    "result_timeouts": dict(second_timeouts),
+                    "transitions": {kind: dict(counter) for kind, counter in transitions.items()},
+                    "golden_outside_limits": second_outside,
+                    "campaign_meta": load_campaign_meta(second["results_dir"]),
+                })
+            self._analysis_info["second_pass"] = info
         return triage_requests
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -884,7 +998,8 @@ class Analyzer:
             for request in to_be_processed:
                 try:
                     run_triage_request(request, request["golden_log"], request["defect_log"], self._circuit_netlist_content,
-                                       self._entry_point_content, self._triage_output_dir, self._llm_backend)
+                                       request.get("entry_point_content") or self._entry_point_content, self._triage_output_dir,
+                                       self._llm_backend)
                 except Exception as e:
                     print(f"[Analyzer::llm_triage] Error during triage execution for @{request['target']}: {e}\n")
             return

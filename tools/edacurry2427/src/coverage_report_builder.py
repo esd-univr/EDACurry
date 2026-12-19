@@ -610,18 +610,21 @@ class CoverageReportBuilder:
         # different time-outs. Results that do not record theirs leave what the campaign recorded for its last run.
         result_timeouts = info.get("result_timeouts") or {}
         timeout = meta.get("timeout_s", meta.get("timeout"))
+        # With a second pass, these are the results of the first entry point; those of the second are stated below
+        two_passes = bool((info.get("second_pass") or {}).get("selected"))
         if len(result_timeouts) == 1:
             (seconds, count), = result_timeouts.items()
-            out += self._format_kv("Simulation Time-out", f"{seconds} s for each defect ({count} results)")
+            out += self._format_kv("Simulation Time-out", f"{seconds} s for each defect {'of the first pass ' if two_passes else ''}({count} results)")
         elif result_timeouts:
             parts = ", ".join(f"{count} with {seconds} s" for seconds, count in
                               sorted(result_timeouts.items(), key=lambda item: float(item[0])))
             out += self._format_kv("Simulation Time-out", f"the results were obtained with different time-outs: {parts}. A "
-                                   f"pass of the campaign with a longer time-out simulates again only the defects that "
+                                   f"run of the campaign with a longer time-out simulates again only the defects that "
                                    f"timed out before; each result carries its own time-out (key timeout_s)")
         elif timeout is not None:
             out += self._format_kv("Simulation Time-out", f"{timeout} s, as recorded for the last run of the campaign (the "
                                    f"results do not record their own)")
+        out += self._second_pass_information()
 
         process_model_info = self._manifest.get("process_model", {})
         if not process_model_info:
@@ -931,6 +934,96 @@ class CoverageReportBuilder:
         out += self._format_kv("PDK Corner Source", source_text)
         return out
 
+
+    def _second_pass_information(self) -> str:
+        """The second pass of the campaign, when the manifest declares one (second_pass.py): which defects take their
+        status from a simulation with another entry point, why, in what the two entry points differ and what changed.
+        The simulator settings bear on the reported coverage (Recommendation 3.3l), so the Summary states both sets."""
+        second = self._analysis_info.get("second_pass")
+        if not second:
+            return ""
+        out = ""
+        first_name = Path(self._analysis_info.get("entry_point_file") or "first entry point").name
+        second_name = Path(second.get("entry_point_file") or "second entry point").name
+        selected = second.get("selected") or 0
+        if not selected:
+            out += self._format_kv("Second Pass", f"declared in the manifest (key second_pass, entry point {second_name}); it "
+                                   f"selected no defect: every status comes from the simulations with {first_name}")
+            return out
+        simulated = sum(1 for info in self._infos() if info["defect_record"].get("simulation_pass"))
+        out += self._format_kv("Second Pass", f"{selected} of the {simulated} simulated defects take their status from a second "
+                               f"simulation of the same test with the entry point {second_name} (manifest key second_pass), "
+                               f"compared with the defect-free simulation of that entry point; the others from {first_name}. "
+                               f"In defect_coverage_details.json: simulation_pass, second_pass_reason, first_pass_status")
+        out += self._format_kv("Second Pass Reason", f"{second.get('reason')} (statement of the manifest)")
+        # Why each defect was selected
+        by_reason = second.get("by_reason") or {}
+        models = {reason.split(":", 1)[1]: count for reason, count in by_reason.items() if reason.startswith("model:")}
+        causes = {reason.split(":", 1)[1]: count for reason, count in by_reason.items() if reason.startswith("unknown:")}
+        parts = []
+        if models:
+            parts.append(f"{sum(models.values())} by defect model ({', '.join(f'{name}: {count}' for name, count in sorted(models.items()))})")
+        if causes:
+            parts.append(f"{sum(causes.values())} because their first simulation gave no result "
+                         f"({', '.join(f'cause {name}: {count}' for name, count in sorted(causes.items()))})")
+        out += self._format_kv("Second Pass Selection", "; ".join(parts))
+        # What "other settings" means, read from the two files
+        differences = second.get("differences") or {}
+
+        def listed(lines):
+            shown = "; ".join(f'"{line}"' for line in lines[:12])
+            return shown + (f"; and {len(lines) - 12} more" if len(lines) > 12 else "")
+
+        only_first, only_second = differences.get("only_first") or [], differences.get("only_second") or []
+        text = []
+        if only_first:
+            text.append(f"only in {first_name}: {listed(only_first)}")
+        if only_second:
+            text.append(f"only in {second_name}: {listed(only_second)}")
+        out += self._format_kv("Entry Point Difference", (". ".join(text) + ". Comments apart, every other statement of the two "
+                                                          "files is the same") if text else
+                               "none: comments apart, the two entry points hold the same statements")
+        # What the second pass changed
+        transitions = second.get("transitions") or {}
+        parts = []
+        by_model = transitions.get("model") or {}
+        if by_model:
+            changed = {key: count for key, count in by_model.items()
+                       if key.split(" -> ")[0].split(" (")[0] != key.split(" -> ")[1]}
+            kept = sum(by_model.values()) - sum(changed.values())
+            text = f"selected by defect model: {kept} have the status of the first pass, {sum(changed.values())} another one"
+            if changed:
+                text += f" ({', '.join(f'{key}: {count}' for key, count in sorted(changed.items()))})"
+            parts.append(text)
+        by_unknown = transitions.get("unknown") or {}
+        if by_unknown:
+            finals = {}
+            for key, count in by_unknown.items():
+                final = key.split(" -> ")[1]
+                finals[final] = finals.get(final, 0) + count
+            parts.append(f"without a result in the first pass: {', '.join(f'{count} {final}' for final, count in sorted(finals.items()))}")
+        if parts:
+            out += self._format_kv("Second Pass Outcome", "; ".join(parts))
+        # Simulator and time-out of the second pass
+        meta = second.get("campaign_meta") or {}
+        timeouts = second.get("result_timeouts") or {}
+        text = []
+        if meta.get("ngspice_version"):
+            version = str(meta["ngspice_version"])
+            text.append(version if version.lower().startswith("ngspice") else f"ngspice {version}")
+        if timeouts:
+            text.append("time-out " + ", ".join(f"{seconds} s ({count} results)" for seconds, count in
+                                                sorted(timeouts.items(), key=lambda item: float(item[0]))))
+        golden = meta.get("golden") or {}
+        if golden.get("duration_s") is not None:
+            text.append(f"defect-free simulation completed in {golden['duration_s']} s")
+        if text:
+            out += self._format_kv("Second Pass Simulator", "; ".join(text))
+        for var in second.get("golden_outside_limits") or []:
+            out += self._format_paragraph(f"WARNING: with the second entry point the defect-free circuit is outside the limits "
+                                          f"of {var}; every defect of the second pass then fails this test.",
+                                          initial_indent="   ", subsequent_indent="   ")
+        return out
 
     def _coverage_notes(self, infos: list) -> str:
         """What follows the coverage table: causes of the unknown defects (Recommendation 3.3m) and the defects listed

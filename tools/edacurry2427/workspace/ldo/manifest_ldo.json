@@ -496,5 +496,17 @@
  "process_model": {
   "pdk_name": "adsbenchmark generic models (PTM MOSFETs, bip_nom BJTs)",
   "corner": "typical"
+ },
+ "second_pass": {
+  "entry_point": "top_second_pass.hsp",
+  "reason": "The first entry point puts 1 TOhm from every node to ground (.options rshunt=1e12), without which ngspice stops when the LDO is re-enabled. On the floating gate of the open gate defect model that shunt sets the gate voltage, so these defects are simulated with 100 TOhm. The second entry point also uses Gear integration, with which ngspice completes simulations that it abandons with the trapezoidal method: the defects left without a result by the solver or by the time-out in the first pass are simulated with it too.",
+  "defect_models": [
+   "open_gate_model"
+  ],
+  "unknown_causes": [
+   "simulator",
+   "computer"
+  ],
+  "timeout_s": 3600
  }
 }

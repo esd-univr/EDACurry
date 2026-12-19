@@ -18,7 +18,9 @@ import argparse
 from src import Optimizer, DefectEngine, DependencyManager, CampaignDirector, Analyzer, CoverageReportBuilder, HierarchyUniquifier, dut_subckt_names
 from src import build_coverage_details
 from src import review
+from src import second_pass
 from src.campaign_director import CampaignError
+from src.campaign_store import CampaignStore
 
 
 # --restart archives the stored simulation results and nothing else. The triage files and the review file in the output
@@ -70,6 +72,9 @@ def clean():
         if os.path.exists(simulation_results):
             shutil.rmtree(simulation_results)
             print("[EDACURRY2427] simulation_results directory removed")
+        if os.path.exists(second_pass_results):
+            shutil.rmtree(second_pass_results)
+            print(f"[EDACURRY2427] {second_pass.RESULTS_DIR_NAME} directory removed")
         if os.path.exists(ngspice_netlists_dir):
             shutil.rmtree(ngspice_netlists_dir)
             print("[EDACURRY2427] ngspice_netlists directory removed")
@@ -89,6 +94,7 @@ if __name__ == '__main__':
     parser.add_argument("--headless", action="store_true", help="Run the campaign without the dashboard, with plain progress lines (automatic when the output is not a terminal)")
     parser.add_argument("--workers", type=int, default=None, help="Number of simulation processes (default: one per CPU core); each runs ngspice with one thread")
     parser.add_argument("--restart", action="store_true", help="Archive the stored simulation results under a time-stamped name and simulate the campaign from the beginning")
+    parser.add_argument("--restart-second-pass", action="store_true", help="Archive the stored results of the second pass only (manifest key second_pass) and simulate its defects again; the results of the first pass are kept")
     parser.add_argument("--no-llm", action="store_true", help="Do not ask the LLM, whatever the manifest says (e.g. to run the analysis again and apply the review decisions)")
     args = parser.parse_args()
     if not args.universe_only and (args.input is None or args.timeout is None):
@@ -225,6 +231,18 @@ if __name__ == '__main__':
     if entry_point_filename:
         entry_point_filename = str(content_dir/entry_point_filename)
 
+    # Second pass of the campaign, if the manifest declares one (see src/second_pass.py): checked here, before any
+    # simulation, so that a mistake in its declaration does not come out at the end of the first pass
+    second_pass_config = None
+    if not args.universe_only:
+        try:
+            second_pass_config = second_pass.SecondPassConfig.from_manifest(manifest_data, content_dir, entry_point_filename)
+        except CampaignError as e:
+            print(f"\n{e}\n[EDACURRY2427] Operation aborted\n")
+            sys.exit(1)
+        if second_pass_config is not None:
+            print(f"[EDACURRY2427] Second pass declared in the manifest: entry point {second_pass_config.entry_point.name}\n")
+
     output_dir = content_dir/"output"
     os.makedirs(output_dir, exist_ok=True)
 
@@ -341,6 +359,7 @@ if __name__ == '__main__':
     # Running simulation
     print("[EDACURRY2427] Creating temporary simulation results directory...")
     simulation_results = content_dir/"simulation_results"
+    second_pass_results = content_dir/second_pass.RESULTS_DIR_NAME
     os.makedirs(simulation_results, exist_ok=True)
     print("[EDACURRY2427] Done\n")
 
@@ -369,6 +388,37 @@ if __name__ == '__main__':
     analyzer = Analyzer(defect_universe, tolerance_lim, cmp_vars, simulation_results, github_token, circuit_filename, entry_point_filename, ngspice_netlists_dir, output_dir, llm_triage, manifest_data.get("test_limits"),
                         accept_unreviewed_llm_classification=accept_unreviewed_llm, instance_paths=instance_paths,
                         headless=campaign_director.headless)
+    # Second pass: the defects that the manifest selects (by defect model, or because the first pass gave no result
+    # for them) are simulated again with the second entry point, in a results folder of their own, and take their
+    # status from there. The selection is computed from the results of the first pass at every run.
+    if second_pass_config is not None:
+        for name in second_pass.unused_models(defect_universe, second_pass_config):
+            print(f"[EDACURRY2427] WARNING: second pass: no defect of the universe uses the defect model '{name}'")
+        selection = second_pass.select_defects(defect_universe, analyzer.first_pass_outcomes(), second_pass_config)
+        by_model = sum(1 for reason in selection.values() if reason.startswith("model:"))
+        print(f"[EDACURRY2427] Second pass with {second_pass_config.entry_point.name}: {len(selection)} of {len(defect_universe)} defects "
+              f"selected ({by_model} by defect model, {len(selection) - by_model} without a result in the first pass)")
+        restart_second = args.restart or args.restart_second_pass
+        if selection:
+            os.makedirs(tmp_log_dir, exist_ok=True)
+            selected_defects = [defect for defect in defect_universe if defect.get_info()["defect_record"]["id"] in selection]
+            second_director = CampaignDirector(defect_universe, ngspice_path, circuit_filename, ngspice_netlists_dir, raw_circuit_filename,
+                                               str(second_pass_config.entry_point), tmp_log_dir, results_dir=second_pass_results,
+                                               cmp_vars=cmp_vars, workers=args.workers, headless=args.headless,
+                                               selection=selected_defects, restart_option=second_pass.RESTART_OPTION)
+            try:
+                second_director.run(circuit, second_pass_config.timeout(timeout), dialect, restart=restart_second)
+            except CampaignError as e:
+                print(f"\n{e}\n[EDACURRY2427] Operation aborted: the stored simulation results have been kept\n")
+                sys.exit(1)
+        elif restart_second:
+            # Nothing to simulate: the results of an earlier second pass are still moved aside, as asked
+            archived = CampaignStore(second_pass_results, second_pass.RESTART_OPTION).archive()
+            if archived is not None:
+                print(f"[EDACURRY2427] The previous results of the second pass have been moved to {archived}")
+        analyzer.set_second_pass(second_pass_results, selection, second_pass_config.entry_point, second_pass_config.describe())
+        print("")
+
     # Besides the status of each defect, the analysis writes the potentially/structurally undetectable flags into the
     # Defect Universe Details saved above (Recommendation 3.1s) and brings output/llm_review.csv up to date
     analyzer.analyze()

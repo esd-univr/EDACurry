@@ -78,6 +78,7 @@ analyses the results and writes the reports. The second one stops after the defe
 | `--headless` | no dashboard: plain progress lines, suitable for `nohup` and log files. Automatic when the output or the input is not a terminal. The LLM triage then runs without its dashboard too. The final question about removing the temporary files is not asked and nothing is removed |
 | `--workers <N>` | number of simulation processes (default: one per CPU core); each runs ngspice with one thread |
 | `--restart` | rename `simulation_results/` to `simulation_results_archived_<date>-<time>/` and simulate the campaign from the beginning (see "Stored results"). Triage and review files are not touched |
+| `--restart-second-pass` | the same for `simulation_results_second_pass/` only: the defects of the second pass (manifest key `second_pass`) are simulated again and the results of the first pass are kept. `--restart` starts both again |
 | `--no-llm` | do not ask the LLM, whatever the manifest says, e.g. to repeat the analysis and apply labels and review decisions |
 
 ### Manifest keys
@@ -111,6 +112,7 @@ Optional keys:
 | `simulator_accuracy` | text | simulator options used and how they compare with those of design verification (Recommendation 3.3l); without it the Summary lists 3.3l as not exercised |
 | `unused_circuitry` | list of `{"name": ..., "rationale": ...}` | unused circuitry stated in the Summary (Rule 3.7b); without it the Summary says that none is declared |
 | `known_limitations` | list of texts | printed in the Summary under "Known limitations" |
+| `second_pass` | `{"entry_point": file, "reason": text, "defect_models": [names], "unknown_causes": [causes], "timeout_s": seconds}` | a second pass of the campaign with another entry point for a declared group of defects (see "Second pass"). `entry_point` and `reason` are required, with at least one of `defect_models` (defect model names, e.g. `open_gate_model`) and `unknown_causes` (`simulator`, `computer`, `test`); `timeout_s` defaults to the time-out of the command line |
 
 The tool adds `dut_subckts`, `dut_instance_paths`, `merged_elements`, `merge_plan` and `merged_netlist` to the manifest
 in memory; they are not meant to be written in the file.
@@ -142,7 +144,7 @@ In `workspace/<dut>/output/`:
 |---|---|
 | `defect_universe_details.json` | Defect Universe Details, `{subcircuit: [record, ...]}`: one record for each defect, also those with weight 0 (key `z_w_j`: the justification) and those collapsed into another one (`collapsed_into`), and one for each element without defects (`No_2427_defect`). Main keys: `defect_id`, `defect_type`, `defect_instance`, `name` (defect model), `n1`, `n2`, `terminals`, `terminal_index`, `open_scope`, `multiplier`, `weight`, `collapsed`, `collapsed_from`, `merged`; for parametric defects `parameter_name`, `typical_value`, `pdk_corner_value`, `deviation_corner`, `principal_quantity`, `parameters`, `corner_source`, `df_pdk`. After the analysis also `potentially_undetectable`, `structurally_undetectable`, `reason_code`, `category_explanation` (Recommendation 3.1s) |
 | `defect_universe_elements.json` | the element list of the Defect Universe Details (Rule 3.1f): every circuit element of the DUT with its type, model, multiplier, the node on each terminal, `No_2427_defect` and its reason, `supported` |
-| `defect_coverage_details.json` | Defect Coverage Details, `{defect id: record}` for the defects with weight > 0: `detection_status` (`detected`, `undetected`, `unknown`, `unsimulated`), `unknown_cause` and `unknown_detail`, the applied label (`undetectability_reason`, `reason_code`, `category_explanation`, `label_source`, `label_status`, `label_note`), the state of an LLM proposal, and what the defect is applied to (`terminals`, `terminal_index`, `open_scope`, `parameters`, `collapsed_from`) |
+| `defect_coverage_details.json` | Defect Coverage Details, `{defect id: record}` for the defects with weight > 0: `detection_status` (`detected`, `undetected`, `unknown`, `unsimulated`), `unknown_cause` and `unknown_detail`, the applied label (`undetectability_reason`, `reason_code`, `category_explanation`, `label_source`, `label_status`, `label_note`), the state of an LLM proposal, the simulation the status comes from (`simulation_pass`: 1 or 2; for a defect of the second pass also `second_pass_reason` and `first_pass_status`), and what the defect is applied to (`terminals`, `terminal_index`, `open_scope`, `parameters`, `collapsed_from`) |
 | `coverage_report.txt` | Defect Coverage Summary |
 | `llm_triage/triage@<defect id>.json` | labels of an engineer and answers of the LLM (see below) |
 | `llm_review.csv`, `llm_review.previous.csv` | proposals of the LLM with the decisions of the reviewer; the file found at a run, when the tool rewrites it |
@@ -150,10 +152,11 @@ In `workspace/<dut>/output/`:
 In `workspace/<dut>/`: `simulation_results/<defect id>.json` (one result for each defect: `target`,
 `timeout_limit_exceeded`, `simulation_result` (the log), `simulation_attempted`, `simulation_error`, `timeout_s`,
 `duration_s`), `simulation_results/golden_report.json`, `simulation_results/campaign/campaign_meta.json` (signature,
-time-out, ngspice version, sessions, counts), `ngspice_defected_netlists/<defect id>_netlist.txt` (the netlist simulated
-for each defect), `tmp_logs/` (removed at the end of a campaign).
+time-out, ngspice version, sessions, counts), `simulation_results_second_pass/` (the same files for the defects of a
+second pass, with the defect-free simulation of its entry point), `ngspice_defected_netlists/<defect id>_netlist.txt`
+(the netlist simulated for each defect), `tmp_logs/` (removed at the end of a campaign).
 
-### Stored results: resume, second pass, restart
+### Stored results: resume, longer time-out, restart
 
 - Every result is written as soon as its simulation ends. Running the same command again continues an interrupted
   campaign; when every result is there, only the analysis is repeated and the reports are rewritten.
@@ -167,7 +170,8 @@ for each defect), `tmp_logs/` (removed at the end of a campaign).
 - A longer time-out on the same campaign simulates again only the defects that timed out. Each result records the
   time-out it was simulated with (`timeout_s`); the Summary states them.
 - A defect whose simulation could not be started (`simulation_attempted: false`, e.g. an injection error) is tried again
-  at the next run. A simulation that the simulator did not complete is a result (status unknown) and is not repeated.
+  at the next run. A simulation that the simulator did not complete is a result (status unknown) and is not repeated,
+  unless a second pass is declared for it.
 - The progress lines count the simulations that ran to their end and, among them, those without all the compared
   measurements (the solver gave up, or a measurement failed: they become unknown), the time-outs, the crashes of the
   simulator process and the defects that could not be simulated.
@@ -175,6 +179,39 @@ for each defect), `tmp_logs/` (removed at the end of a campaign).
   (failure, time-out, none of `cmp_vars` in its output), when a result is missing or belongs to no defect of the
   campaign, and when no simulation at all could be started.
 - One campaign at a time can run on a workspace.
+
+### Second pass
+
+A simulator setting that the circuit needs can be wrong for one defect model: a shunt on every node, added so that the
+defect-free circuit converges, also decides the voltage of the floating gate of an open gate defect (Annexes C.2.2 and
+D). And a simulation that the solver abandons can often be completed with another integration method (Annex C.2.3).
+The manifest key `second_pass` declares a second entry point, i.e. the same test with other simulator settings, and
+the defects it applies to:
+
+```json
+"second_pass": {
+    "entry_point": "top_second_pass.hsp",
+    "reason": "why these defects need other settings (printed in the Summary)",
+    "defect_models": ["open_gate_model"],
+    "unknown_causes": ["simulator", "computer"],
+    "timeout_s": 3600
+}
+```
+
+- After the first pass, which simulates every defect with the entry point of the command line, the tool selects the
+  defects whose model is in `defect_models` and those whose first simulation gave no result for a cause in
+  `unknown_causes`. It simulates the defect-free circuit and the selected defects with the second entry point, in
+  `simulation_results_second_pass/`.
+- A selected defect takes its status from the second pass, compared with the defect-free simulation of the second
+  pass, also when the first pass had a status for it. The measurements and their limits are those of the manifest for
+  both passes; the second defect-free simulation must give the same compared variables as the first.
+- `defect_coverage_details.json` says for each defect which pass its status comes from, why it was selected
+  (`model:<name>` or `unknown:<cause>`) and what the first pass had found. The Summary states the two entry points, the
+  statements in which they differ, the reason given in the manifest, the selection and what the second pass changed.
+- The second pass has its own signature, which covers its entry point and the whole defect list. The same command
+  resumes it; the selection is computed again at every run, so it follows the first pass (a longer time-out there
+  leaves fewer defects without a result) and the results already stored for the second pass stay valid.
+  `--restart-second-pass` archives its results only.
 
 ### Detection status
 

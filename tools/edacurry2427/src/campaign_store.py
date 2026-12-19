@@ -213,7 +213,7 @@ def simulation_files(entry_point : Path | str, raw_circuit_filename : str, circu
 
 
 # Signature of what determines the simulation results of a campaign. The time-out is deliberately not part of it: a
-# second pass with a longer time-out continues the same campaign and re-simulates only the defects that timed out.
+# run with a longer time-out continues the same campaign and re-simulates only the defects that timed out.
 # Returns (signature, inputs): the inputs are stored with the signature, so that a mismatch can be explained.
 def campaign_signature(defects : Iterable, circuit_path : Path | str, golden_netlist : str, entry_point : Path | str,
                        raw_circuit_filename : str, simulator_commands : list, dialect : str,
@@ -316,10 +316,13 @@ def _sample(items : list) -> str:
 
 class CampaignStore:
 
-    def __init__(self, results_dir : Path | str):
+    # restart_option: the command-line option that archives this folder, named in the messages that tell the user how
+    # to start again (the results of a second pass have their own option, so that the first pass is not thrown away)
+    def __init__(self, results_dir : Path | str, restart_option : str = "--restart"):
         if results_dir is None:
             raise ValueError("[CampaignStore] Initialization error: no results directory has been provided")
         self._dir = Path(results_dir)
+        self._restart_option = restart_option
         self._lock_file = None
         self.meta = None
 
@@ -476,8 +479,8 @@ class CampaignStore:
                 raise SignatureMismatchError(
                     f"[CampaignStore] {self._dir} holds simulation results without campaign metadata: they cannot be "
                     f"shown to belong to this campaign (same defects, netlist, testbench, models and simulator), so they "
-                    f"are not reused. Nothing has been deleted. Run again with --restart to archive that folder under a "
-                    f"time-stamped name and simulate the campaign from the beginning.")
+                    f"are not reused. Nothing has been deleted. Run again with {self._restart_option} to archive that folder under a "
+                    f"time-stamped name and simulate its defects from the beginning.")
             state = "new"
             self.meta = {
                 "format": META_FORMAT,
@@ -491,8 +494,8 @@ class CampaignStore:
             raise SignatureMismatchError(
                 f"[CampaignStore] The results stored in {self._dir} belong to a different campaign. What changed:\n"
                 + "".join(f"  - {difference}\n" for difference in differences)
-                + f"They are not reused and nothing has been deleted. Run again with --restart to archive that folder "
-                  f"under a time-stamped name and simulate the campaign from the beginning; triage and review files "
+                + f"They are not reused and nothing has been deleted. Run again with {self._restart_option} to archive that folder "
+                  f"under a time-stamped name and simulate its defects from the beginning; triage and review files "
                   f"derived from the stored results are not touched and have to be checked by hand.")
         else:
             state = "resumed"
@@ -505,16 +508,18 @@ class CampaignStore:
         extra = sorted(self.stored_ids() - set(identifiers))
         if extra:
             raise IntegrityError(f"[CampaignStore] {len(extra)} result files in {self._dir} belong to no defect of this "
-                                 f"campaign ({_sample(extra)}). Move them away, or run again with --restart to archive the "
-                                 f"folder and simulate the campaign from the beginning.")
+                                 f"campaign ({_sample(extra)}). Move them away, or run again with {self._restart_option} to archive the "
+                                 f"folder and simulate its defects from the beginning.")
 
     # Every defect of the campaign has exactly one result file, and no file belongs to another defect. A result may
     # say that the simulation was not attempted: that is a stated outcome, not a missing one.
-    def check_integrity(self, identifiers : Iterable) -> None:
+    # universe: when the campaign simulates a selection of a larger defect list (a second pass), the ids of the whole
+    # list: a result of a defect that is in the list but no longer in the selection is not foreign, it is just not used.
+    def check_integrity(self, identifiers : Iterable, universe : Iterable = None) -> None:
         expected = set(identifiers)
         missing = sorted(expected - self.stored_ids())
 
-        self.check_no_foreign_results(expected)
+        self.check_no_foreign_results(expected if universe is None else set(universe))
         if missing:
             raise IntegrityError(f"[CampaignStore] No result for {len(missing)} of {len(expected)} defects ({_sample(missing)}). "
                                  f"The stored results are kept: run the same command again to simulate the missing ones.")

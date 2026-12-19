@@ -5,7 +5,11 @@ benchmark, and ngspice cannot run it. Its state machine is driven by timers with
 exactly here: the stimuli become sources with the same values and 1 ns transitions, and every check of the checker
 becomes .measure statements at the same instants, with the same limits (given as test_limits in the manifest).
 
-Usage: python3 make_top.py            (writes top.hsp and manifest_ldo.json next to this script)
+The same file with other simulator options is the entry point of the second pass of the campaign (top_second_pass.hsp,
+manifest key second_pass): the open gate defects, and the defects whose first simulation gave no result, take their
+status from it.
+
+Usage: python3 make_top.py            (writes top.hsp, top_second_pass.hsp and manifest_ldo.json next to this script)
 """
 import json
 from pathlib import Path
@@ -127,11 +131,17 @@ for k, ((state, _, _, check), t_state) in enumerate(zip(STATES, times)):
         limits[f"{s}_dvo"] = {"lower": None, "upper": MAXDIFF}
         cmp_vars.append(f"{s}_dvo")
     previous = s
-lines += ["* 1 TOhm from every node to ground: without it ngspice stops (timestep too small) when the LDO is re-enabled",
-          ".options rshunt=1e12",
-          f".tran 1u {T_END + 1e-6:.6g}",
-          ".end"]
-(HERE / "top.hsp").write_text("\n".join(lines) + "\n")
+FIRST_OPTIONS = ["* 1 TOhm from every node to ground: without it ngspice stops (timestep too small) when the LDO is re-enabled",
+                 ".options rshunt=1e12"]
+# Second pass: the 1 TOhm shunt sets the voltage of the floating gate of the open gate defect model (the gate is behind
+# 1 TOhm, on a 0.5 TOhm + 0.5 TOhm divider between drain and source); 100 TOhm leaves it almost where the divider puts
+# it. With Gear integration ngspice completes simulations that it abandons with the trapezoidal method.
+SECOND_OPTIONS = ["* Second pass: 100 TOhm from every node to ground, which does not set the voltage of a floating gate, and Gear",
+                  "* integration, with which ngspice completes simulations that it abandons with the trapezoidal method",
+                  ".options method=gear rshunt=1e14"]
+END = [f".tran 1u {T_END + 1e-6:.6g}", ".end"]
+(HERE / "top.hsp").write_text("\n".join(lines + FIRST_OPTIONS + END) + "\n")
+(HERE / "top_second_pass.hsp").write_text("\n".join(lines + SECOND_OPTIONS + END) + "\n")
 
 manifest = {
     "dut": "cell_ldo",
@@ -146,6 +156,18 @@ manifest = {
     "excluded_target": {"contents": [], "components": [{"name": None, "exclusion_reason": None}],
                         "parameters": [{"name": None, "exclusion_reason": None}]},
     "process_model": {"pdk_name": "adsbenchmark generic models (PTM MOSFETs, bip_nom BJTs)", "corner": "typical"},
+    "second_pass": {
+        "entry_point": "top_second_pass.hsp",
+        "reason": "The first entry point puts 1 TOhm from every node to ground (.options rshunt=1e12), without which "
+                  "ngspice stops when the LDO is re-enabled. On the floating gate of the open gate defect model that "
+                  "shunt sets the gate voltage, so these defects are simulated with 100 TOhm. The second entry point "
+                  "also uses Gear integration, with which ngspice completes simulations that it abandons with the "
+                  "trapezoidal method: the defects left without a result by the solver or by the time-out in the "
+                  "first pass are simulated with it too.",
+        "defect_models": ["open_gate_model"],
+        "unknown_causes": ["simulator", "computer"],
+        "timeout_s": 3600,
+    },
 }
 (HERE / "manifest_ldo.json").write_text(json.dumps(manifest, indent=1) + "\n")
 print(f"{sum(1 for s in STATES if s[3])} checks, {len(cmp_vars)} compared measurements, sequence end {T_END * 1e6:.3f} us")

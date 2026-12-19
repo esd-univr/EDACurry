@@ -254,6 +254,17 @@ class DefectRecord:
         self._pending_llm_proposal = None
         self._reviewer = None
         self._reviewer_note = None
+        self._simulation_pass = None
+        self._second_pass_reason = None
+        self._first_pass_status = None
+
+
+    # Which simulation the status comes from: 1, or 2 for a defect of the second pass of the campaign (second_pass.py).
+    # For those: why the defect was selected ("model:<name>", "unknown:<cause>") and what the first pass had found.
+    def set_simulation_pass(self, simulation_pass : int, reason : Optional[str] = None, first_pass_status : Optional[str] = None):
+        self._simulation_pass = simulation_pass
+        self._second_pass_reason = reason
+        self._first_pass_status = first_pass_status
 
 
     def set_technical_reason(self, reason : str):
@@ -381,7 +392,10 @@ class DefectRecord:
             "llm_review_status": self._llm_review_status,
             "pending_llm_proposal": self._pending_llm_proposal,
             "reviewer": self._reviewer,
-            "reviewer_note": self._reviewer_note
+            "reviewer_note": self._reviewer_note,
+            "simulation_pass": self._simulation_pass,
+            "second_pass_reason": self._second_pass_reason,
+            "first_pass_status": self._first_pass_status
         }
         return dr_dict
 

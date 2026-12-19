@@ -496,8 +496,12 @@ class CampaignDirector:
     # cmp_vars: measurements compared by the test; the golden simulation must produce at least one of them.
     # workers: number of worker processes (default: one per CPU core). headless: no dashboard, plain progress lines
     # (default: automatic, when there is no terminal). progress_interval: seconds between two progress lines.
+    # selection: the defects of the universe that run() simulates (default: all of them). The second pass of a campaign
+    # uses it: its signature covers the whole universe, its results only the selected defects.
+    # restart_option: the command-line option that archives the results folder, for the messages to the user.
     def __init__(self, defect_universe : List[DefectModel], ngspice_path : Path | str, circuit_path : str | Path, netlist_dir : str | Path, raw_circuit_filename : Path | str, entry_point_filename : Path | str, tmp_log_dir : Path | str,
-                 results_dir : Path | str = None, cmp_vars : List[str] = None, workers : int = None, headless : bool = None, progress_interval : float = 30.0):
+                 results_dir : Path | str = None, cmp_vars : List[str] = None, workers : int = None, headless : bool = None, progress_interval : float = 30.0,
+                 selection : List[DefectModel] = None, restart_option : str = "--restart"):
         print("[CampaignDirector] Initializing campaign director...")
         if defect_universe is None:
             raise ValueError("[CampaignDirector] Initialization error: no defect universe has been provided")
@@ -531,6 +535,8 @@ class CampaignDirector:
         # Compared measurements that the golden simulation produces: a defect simulation without one of them is
         # counted apart in the progress lines. Until a golden simulation is known, all of them.
         self._compared_vars = list(self._cmp_vars)
+        self._selection = list(selection) if selection is not None else None
+        self._restart_option = restart_option
         self.headless = self._decide_headless(headless)
         self._progress_interval = float(progress_interval)
         self._manager = None
@@ -1167,11 +1173,18 @@ class CampaignDirector:
             raise ValueError("[CampaignDirector::run] No results directory has been provided")
         print("[CampaignDirector::run] Preparing campaign...")
         self._install_handlers()
-        store = CampaignStore(self._results_dir)
+        store = CampaignStore(self._results_dir, self._restart_option)
         self._store = store
         identifiers = [_id_of(defect) for defect in self._defect_universe]
         if len(set(identifiers)) != len(identifiers):
             raise CampaignError("[CampaignDirector::run] Two defects have the same id: their results would overwrite each other")
+        # A campaign may simulate a selection of its defect list (second pass). The signature still covers the whole
+        # list: the selection can then change from one run to the next (e.g. more defects without a result in the first
+        # pass) and the results already stored for it stay valid.
+        selected = list(self._defect_universe if self._selection is None else self._selection)
+        selected_ids = [_id_of(defect) for defect in selected]
+        if self._selection is not None and (set(selected_ids) - set(identifiers) or len(set(selected_ids)) != len(selected_ids)):
+            raise CampaignError("[CampaignDirector::run] The selection holds a defect twice, or a defect that is not in the defect universe")
 
         golden_netlist = self._golden_netlist(circuit)
         ngspice_version, ngspice_library = query_ngspice_version(self._ngspice_path)
@@ -1183,7 +1196,7 @@ class CampaignDirector:
         state, archived = store.open(signature, inputs, restart)
         meta = store.meta
         if archived is not None:
-            print(f"[CampaignDirector::run] --restart: the previous results have been moved to {archived}. Triage and review files derived "
+            print(f"[CampaignDirector::run] {self._restart_option}: the previous results have been moved to {archived}. Triage and review files derived "
                   f"from them (e.g. in the output folder) have not been touched and may no longer match the new campaign", flush=True)
         try:
             store.check_no_foreign_results(identifiers)
@@ -1225,6 +1238,7 @@ class CampaignDirector:
             "workers": self._worker_count,
             "threads_per_worker": 1,
             "tool_revision": revision,
+            "selection": None if self._selection is None else {"defects": len(selected_ids), "of": len(identifiers)},
         })
         store.write_meta()
         self._campaign_meta = meta
@@ -1255,7 +1269,7 @@ class CampaignDirector:
             stored_ids = store.stored_ids()
             to_run = []
             rerun = {"timeout": 0, "not_attempted": 0, "unusable": 0}
-            for defect, identifier in zip(self._defect_universe, identifiers):
+            for defect, identifier in zip(selected, selected_ids):
                 stored = store.load_result(identifier) if identifier in stored_ids else None
                 if stored is None:
                     if identifier in stored_ids:
@@ -1266,15 +1280,17 @@ class CampaignDirector:
                     rerun["not_attempted"] += 1
                     to_run.append(defect)
                 elif stored.get("timeout_limit_exceeded") and self._longer_timeout(timeout, stored.get("timeout_s", previous_timeout)):
-                    # Second pass with a longer time-out: only the simulations that the shorter one stopped
+                    # Run with a longer time-out: only the simulations that the shorter one stopped
                     rerun["timeout"] += 1
                     to_run.append(defect)
                 else:
                     index[identifier] = self._summarize(stored)
-            reused = len(identifiers) - len(to_run)
+            reused = len(selected_ids) - len(to_run)
             session.update({"reused": reused, "to_simulate": len(to_run), "rerun_timeouts": rerun["timeout"],
                             "rerun_not_attempted": rerun["not_attempted"], "rerun_unusable": rerun["unusable"]})
-            print(f"[CampaignDirector::run] {len(identifiers)} defects: {reused} stored results reused, {len(to_run)} to simulate "
+            if self._selection is not None:
+                print(f"[CampaignDirector::run] Selection of {len(selected_ids)} of the {len(identifiers)} defects of the universe", flush=True)
+            print(f"[CampaignDirector::run] {len(selected_ids)} defects: {reused} stored results reused, {len(to_run)} to simulate "
                   f"({rerun['timeout']} time-outs again with the longer time-out of {timeout} s, {rerun['not_attempted']} not simulated before, "
                   f"{rerun['unusable']} unusable result files)", flush=True)
             store.write_meta()
@@ -1283,7 +1299,7 @@ class CampaignDirector:
             self.run_campaign(timeout, dialect, defects=to_run, reused=reused, keep_results=False, report=new_results)
 
             # ---- integrity before the analysis: one result per defect, nothing else
-            store.check_integrity(identifiers)
+            store.check_integrity(selected_ids, universe=identifiers)
 
             # ---- a campaign in which no simulation could be started has tested nothing. Every defect would be
             # "unsimulated" and a report would state a coverage of 0 % for a circuit that was never simulated with a
@@ -1291,11 +1307,11 @@ class CampaignDirector:
             # a fault of the run, to be corrected, not a result (Rules 3.3a, 3.3f).
             outcomes = dict(index)
             outcomes.update(new_results)
-            if identifiers and all((outcomes.get(identifier) or {}).get("simulation_attempted") is False for identifier in identifiers):
-                first = outcomes[identifiers[0]]
+            if selected_ids and all((outcomes.get(identifier) or {}).get("simulation_attempted") is False for identifier in selected_ids):
+                first = outcomes[selected_ids[0]]
                 raise NothingSimulatedError(
-                    f"[CampaignDirector::run] FATAL ERROR: none of the {len(identifiers)} defects could be simulated: every "
-                    f"simulation failed before the simulator started. First error (@{identifiers[0]}): {first.get('error')}\n"
+                    f"[CampaignDirector::run] FATAL ERROR: none of the {len(selected_ids)} defects could be simulated: every "
+                    f"simulation failed before the simulator started. First error (@{selected_ids[0]}): {first.get('error')}\n"
                     f"No report is produced. The result files say why for each defect and are kept in {store.results_dir}: "
                     f"correct the cause and run the same command again (defects that were not simulated are tried again).")
             session["status"] = "complete"
@@ -1312,7 +1328,7 @@ class CampaignDirector:
             session["simulated"] = len(new_results)
             meta["status"] = session["status"]
             meta["ended"] = session["ended"]
-            meta["counts"] = self._count_results(identifiers, index)
+            meta["counts"] = self._count_results(selected_ids, index)
             try:
                 store.write_meta()
             finally:
