@@ -100,11 +100,11 @@ edacurry.cpython-38-darwin.so
 # tools venv
 tools/.venv
 
-# edacurry2427 run artefacts
-tools/edacurry2427/optimized netlists/
-tools/edacurry2427/workspace/*/output/
-tools/edacurry2427/workspace/*/tmp_logs/
-tools/edacurry2427/workspace/*/simulation_results/
-tools/edacurry2427/workspace/*/ngspice_defected_netlists/
-tools/edacurry2427/workspace/*/@*
-tools/edacurry2427/workspace/*/b3v3_*check.log
+# TADKA run artefacts
+tools/tadka/optimized netlists/
+tools/tadka/workspace/*/output/
+tools/tadka/workspace/*/tmp_logs/
+tools/tadka/workspace/*/simulation_results/
+tools/tadka/workspace/*/ngspice_defected_netlists/
+tools/tadka/workspace/*/@*
+tools/tadka/workspace/*/b3v3_*check.log

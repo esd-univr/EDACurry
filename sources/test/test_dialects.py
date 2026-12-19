@@ -632,7 +632,7 @@ def eldo_test_circuits():
 
 def adsbenchmark_duts():
     """The DUT netlists of adsbenchmark and the copies the 2427 tool reads from its workspace."""
-    workspace = ROOT / "tools" / "edacurry2427" / "workspace"
+    workspace = ROOT / "tools" / "tadka" / "workspace"
     files = [workspace / "bandgap" / "tb_bandgap.hsp", workspace / "ldo" / "tb_ldo.hsp"]
     if ADSBENCHMARK is not None:
         files = [ADSBENCHMARK / "BANDGAP" / "src" / "tb_bandgap.hsp", ADSBENCHMARK / "LDO" / "src" / "tb_ldo.hsp"] + files
@@ -659,7 +659,7 @@ def test_round_trip_eldo_spectre_eldo_on_adsbenchmark():
 
 def tool_duts():
     """The DUT netlists that the 2427 tool reads from its workspace: the inputs of its campaigns."""
-    workspace = ROOT / "tools" / "edacurry2427" / "workspace"
+    workspace = ROOT / "tools" / "tadka" / "workspace"
     files = [workspace / "bandgap" / "tb_bandgap.hsp", workspace / "ldo" / "tb_ldo.hsp"]
     return [f for f in files if f.exists()]
 
