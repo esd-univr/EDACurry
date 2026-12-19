@@ -44,9 +44,9 @@ The analysis demonstrates that EDACurry can efficiently handle very large netlis
 
 ## Third-Party Material
 
-The bandgap DUT shipped with the `edacurry2427` tool
-(`tools/edacurry2427/workspace/bandgap/`) is derived from the
+The bandgap DUT shipped with the TADKA tool
+(`tools/tadka/workspace/bandgap/`) is derived from the
 [adsbenchmark](https://github.com/Infineon/adsbenchmark) project by Infineon
 Technologies AG, used under the MIT License and adapted for ngspice. See
-[`tools/edacurry2427/workspace/bandgap/README.md`](tools/edacurry2427/workspace/bandgap/README.md)
+[`tools/tadka/workspace/bandgap/README.md`](tools/tadka/workspace/bandgap/README.md)
 for provenance and the full list of modifications.
