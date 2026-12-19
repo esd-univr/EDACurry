@@ -39,6 +39,7 @@ are listed below; nothing else differs from upstream.
 | `top.hsp` | `.hdl "checker/bg_checker.va"` commented out | ngspice cannot load Verilog-A modules |
 | `top.hsp` | `.measure tran max_fail max v(fail)` commented out | `fail` is driven by the disabled Verilog-A checker |
 | `top.hsp` | added `.measure tran v_bg_val AVG v(bg) from=50m to=100m` | replacement observation point: average bandgap output once settled |
+| `top.hsp` | added `.measure tran` `v_idle`, `v_bg50`, `v_bg100` (output at 10, 50 and 100 ms) and `v_drift` (difference of the last two) | the tests of the Verilog-A checker at its instants; the manifest compares `v_idle`, `v_bg50` and `v_drift` with the checker's limits (`test_limits`) |
 | `tb_bandgap.hsp` | `'vsup'` → `'{vsup}'` in the `V3` pulse source | ngspice parameter-substitution syntax |
 | `tb_bandgap.hsp` | checker instance `XI89 bg fail testnr bg_chk` commented out | instantiates the disabled Verilog-A checker |
 

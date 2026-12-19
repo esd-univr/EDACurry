@@ -472,6 +472,15 @@
    "upper": 0.007
   }
  },
+ "test_description": "Transient through the 39 states of the benchmark stimulus (steps of supply, reference, load and enable). 93 measurements replace the checks of the Verilog-A module ldo_stim of the benchmark, at its 27 check instants and with the same limits: output within 5 mV of its target, within 7 mV of the previous check once settled, below 10 mV when disabled, and the outputs of the over- and under-voltage monitor.",
+ "simulator_accuracy": "Default tolerances of ngspice (reltol 1e-3). First pass: trapezoidal integration and 1 TOhm from every node to ground (rshunt); second pass: Gear integration and 100 TOhm (see the second pass). The benchmark does not state the simulator settings of its design verification, so the two accuracies cannot be compared.",
+ "unused_circuitry": [],
+ "known_limitations": [
+  "One process corner (typical), without mismatch.",
+  "The benchmark gives no PDK corners: the parametric defects use the corners that the tool assumes (Section 4).",
+  "The 76 substrate bipolar transistors of the logic cells have no parametric defect (Section 4).",
+  "Shorts of different elements on the same pair of nodes are simulated and weighted as separate defects."
+ ],
  "llm_triage": false,
  "include_bulk_opens": true,
  "perform_optimization": {
