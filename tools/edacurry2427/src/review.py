@@ -186,6 +186,20 @@ def label_source(triage: dict) -> str:
     return "engineer"
 
 
+def _terminal_set(value) -> frozenset:
+    """Terminal names of a label or of a defect, as a set: a list (["D", "G"]) or a text ("D-G", "D G", "D,G")."""
+    if value is None:
+        return frozenset()
+    names = re.split(r"[\s,;/\-]+", value) if isinstance(value, str) else [str(v) for v in value]
+    return frozenset(name.strip().upper() for name in names if name and name.strip())
+
+
+def names_its_defect(triage: dict) -> bool:
+    """True if a triage file says which defect it was written for besides the id: 'instance_name' (an engineer) or
+    'defect_fingerprint' (the triage worker). The ids are serial numbers that move when the universe changes."""
+    return bool(_text(triage.get("instance_name")) or _text(triage.get("defect_fingerprint")))
+
+
 # ======================================================================================================================
 # FINGERPRINTS
 # ======================================================================================================================
@@ -272,8 +286,9 @@ def evaluate_label(triage: dict, info: dict, status: str, instance_path: Optiona
                            model=_text(triage.get("model")) or None)
 
     # A file that says which defect it was written for ('defect_fingerprint', written by the triage worker, or
-    # 'instance_name', which an engineer may add) must still describe this one. Files without these keys (the engineer
-    # labels in use) are matched by their id, as before.
+    # 'instance_name', which an engineer may add, with 'defect_type' and 'terminals' if wanted) must still describe
+    # this one. Files without these keys (the engineer labels in use) are matched by their id, as before; the
+    # analyzer counts them and warns once.
     stored_fp = _text(triage.get("defect_fingerprint"))
     if stored_fp and stored_fp != defect_fingerprint(info):
         outcome.action = "stale"
@@ -285,6 +300,23 @@ def evaluate_label(triage: dict, info: dict, status: str, instance_path: Optiona
         outcome.note = (f"the triage file names instance {stored_instance}, "
                         f"but this defect id now belongs to {record.get('instance_name')}")
         return outcome
+    # Optional keys with which a label says more about its defect: the type of the defect and the terminals it is
+    # applied to. A universe that does not carry the terminals of its defects cannot be compared: not checked.
+    stored_type = _text(triage.get("defect_type")).lower()
+    if stored_type and stored_type != str(record.get("type")).lower():
+        outcome.action = "stale"
+        outcome.note = (f"the triage file is about a {stored_type} defect of {stored_instance or 'its element'}, "
+                        f"but this defect id now belongs to a {record.get('type')} defect")
+        return outcome
+    stored_terminals = _terminal_set(triage.get("terminals"))
+    if stored_terminals and info.get("terminals"):
+        # A collapsed defect stands for several pairs of terminals: any of them names it
+        candidates = [info.get("terminals")] + [c.get("terminals") for c in (info.get("collapsed_from") or []) if isinstance(c, dict)]
+        if stored_terminals not in [_terminal_set(candidate) for candidate in candidates]:
+            outcome.action = "stale"
+            outcome.note = (f"the triage file is about the terminals {'-'.join(sorted(stored_terminals))}, but this defect id "
+                            f"now belongs to a defect on the terminals {'-'.join(str(t) for t in info['terminals'])}")
+            return outcome
     stored_status = _text(triage.get("detection_status")).lower()
     if source == "llm" and stored_status and stored_status != status:
         outcome.action = "stale"

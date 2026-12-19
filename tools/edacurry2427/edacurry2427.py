@@ -16,7 +16,48 @@ import argparse
 
 # Import modules
 from src import Optimizer, DefectEngine, DependencyManager, CampaignDirector, Analyzer, CoverageReportBuilder, HierarchyUniquifier, dut_subckt_names
+from src import build_coverage_details
+from src import review
 from src.campaign_director import CampaignError
+
+
+# --restart archives the stored simulation results and nothing else. The triage files and the review file in the output
+# folder stay where they are: they hold the work of people (labels, review decisions), which the tool must not throw
+# away, but they were written for the defects of the campaign that is being replaced. Say what is there and what to do.
+def explain_review_files_after_restart(output_dir):
+    triage_dir = Path(output_dir)/"llm_triage"
+    engineer, llm, llm_unbound = 0, 0, 0
+    for path in sorted(triage_dir.glob("*.json")) if triage_dir.is_dir() else []:
+        try:
+            with open(path, "r", encoding="utf-8-sig") as f:
+                data = json.load(f)
+        except Exception:
+            data = None
+        if not isinstance(data, dict) or review.label_source(data) == "engineer":
+            engineer += 1
+        else:
+            llm += 1
+            llm_unbound += not data.get("defect_fingerprint")
+    review_files = [name for name in (review.REVIEW_FILE_NAME, "llm_review.previous.csv") if (Path(output_dir)/name).exists()]
+    if not (engineer or llm or review_files):
+        return
+    print(f"[EDACURRY2427] --restart leaves the review files of {output_dir} as they are: {engineer + llm} triage files in "
+          f"llm_triage ({engineer} written by an engineer or unreadable, {llm} answers of the LLM)"
+          f"{', ' + ' and '.join(review_files) if review_files else ''}.")
+    print("[EDACURRY2427] They are bound to the defect ids of the campaign that produced them, and the ids are serial numbers "
+          "that move when the defect universe changes (another netlist, another version of the tool). What to do:")
+    if engineer:
+        print("[EDACURRY2427]  - labels of an engineer: check each one against the new output/defect_universe_details.json. A label "
+              "with \"instance_name\" (optionally \"defect_type\", \"terminals\") is ignored by the tool when its id now belongs "
+              "to another defect; a label without it is applied to whatever defect has its id, and the tool only counts it in a warning.")
+    if llm:
+        print(f"[EDACURRY2427]  - answers of the LLM: those with a \"defect_fingerprint\" are ignored when their defect or its "
+              f"status changed, and asked again if the LLM is enabled: nothing to do. {llm_unbound} have none (written by an "
+              f"earlier version of the tool): delete them.")
+    if review_files:
+        print("[EDACURRY2427]  - decisions in llm_review.csv: each is applied only to the proposal with the same fingerprint (same "
+              "defect, same text). The others are reported as not applied and their proposals wait for a new review: nothing to delete.")
+    print("")
 
 
 # Cleaning temporary dirs
@@ -280,8 +321,11 @@ if __name__ == '__main__':
     print(f"[EDACURRY2427] Writing {defect_universe_output}...")
     with open(defect_universe_output, "w") as f:
         json.dump(defect_universe_details, f, indent=4)
-    # Rule 3.1f: every circuit element of the DUT, with or without defects
-    with open(output_dir/"defect_universe_elements.json", "w") as f:
+    # Rule 3.1f: every circuit element of the DUT, with or without defects. Both files are written here, after the
+    # merge of parallel elements and the collapse of equivalent defects, so that they describe the universe that is
+    # simulated; the analysis later adds the undetectable flags to the first one (Recommendation 3.1s).
+    defect_universe_elements_output = output_dir/"defect_universe_elements.json"
+    with open(defect_universe_elements_output, "w") as f:
         json.dump(defect_engine.get_element_details(), f, indent=4)
     print("[EDACURRY2427] Done\n")
 
@@ -311,6 +355,8 @@ if __name__ == '__main__':
     campaign_director = CampaignDirector(defect_universe, ngspice_path, circuit_filename, ngspice_netlists_dir, raw_circuit_filename, entry_point_filename, tmp_log_dir,
                                          results_dir=simulation_results, cmp_vars=cmp_vars, workers=args.workers, headless=args.headless)
     print("[EDACURRY2427] Running golden simulation and defect simulations...")
+    if args.restart:
+        explain_review_files_after_restart(output_dir)
     try:
         campaign_director.run(circuit, timeout, dialect, restart=args.restart)
     except CampaignError as e:
@@ -319,8 +365,10 @@ if __name__ == '__main__':
 
     # Running analyzer
     print("[EDACURRY2427] Loading analyzer...")
+    # Without a terminal (--headless, or output to a file) the LLM triage, like the campaign, runs without its dashboard
     analyzer = Analyzer(defect_universe, tolerance_lim, cmp_vars, simulation_results, github_token, circuit_filename, entry_point_filename, ngspice_netlists_dir, output_dir, llm_triage, manifest_data.get("test_limits"),
-                        accept_unreviewed_llm_classification=accept_unreviewed_llm, instance_paths=instance_paths)
+                        accept_unreviewed_llm_classification=accept_unreviewed_llm, instance_paths=instance_paths,
+                        headless=campaign_director.headless)
     # Besides the status of each defect, the analysis writes the potentially/structurally undetectable flags into the
     # Defect Universe Details saved above (Recommendation 3.1s) and brings output/llm_review.csv up to date
     analyzer.analyze()
@@ -328,16 +376,10 @@ if __name__ == '__main__':
 
     # Saving detection information as a JSON file inside the output directory (defect coverage details)
     defect_coverage_output = output_dir/"defect_coverage_details.json"
-    # Saving defect record using defect id as key
-    defect_coverage_details = {
-        defect.get_info()["defect_record"]["id"] : defect.get_info()["defect_record"] for defect in defect_universe
-    }
-    # Hierarchical DUT: instance path besides the name of the per-instance subcircuit copy
-    if instance_paths:
-        for record in defect_coverage_details.values():
-            copy_name, element = str(record["instance_name"]).split(".", 1)
-            if copy_name in instance_paths:
-                record["instance_path"] = f"{instance_paths[copy_name]}.{element}"
+    # Saving defect record using defect id as key. Besides the keys of the record, each entry says what the defect is
+    # applied to (terminals, scope of an open, parameters) and, for a hierarchical DUT, the instance path besides the
+    # name of the per-instance subcircuit copy
+    defect_coverage_details = build_coverage_details(defect_universe, instance_paths)
     print(f"[EDACURRY2427] Writing {defect_coverage_output}...")
     with open(defect_coverage_output, "w") as f:
         json.dump(defect_coverage_details, f, indent=4)
@@ -349,6 +391,13 @@ if __name__ == '__main__':
     # (Rule 3.7a), and the Defect Universe Details, which hold the justifications of the zero-weight defects (Rule 3.1m)
     analysis_info = analyzer.get_analysis_info()
     analysis_info["original_netlist_file"] = str(content_dir/raw_circuit_filename)
+    # What the defect engine knows about the universe and the records do not say: DF_PDK and the process corners of
+    # the parametric defects (Rule 3.2k), the elements that the tool cannot handle, the instances whose multiplier is
+    # not a whole number, and the file with the element list of the Defect Universe Details (Rule 3.1f)
+    analysis_info["parametric_setup"] = defect_engine.get_parametric_setup()
+    analysis_info["unsupported_elements"] = defect_engine.get_unsupported_elements()
+    analysis_info["unresolved_multipliers"] = defect_engine.get_unresolved_multipliers()
+    analysis_info["element_list_file"] = str(defect_universe_elements_output)
     coverage_report_builder = CoverageReportBuilder(manifest_data, defect_universe, analysis_info, defect_universe_details)
     coverage_report_file = output_dir/"coverage_report.txt"
     print(f"[EDACURRY2427] Writing final coverage report into {coverage_report_file}...")
@@ -364,7 +413,9 @@ if __name__ == '__main__':
         print(f"[EDACURRY2427] {analysis_info['pending_proposals']} potentially/structurally undetectable classifications proposed by the LLM await review.")
         print(f"[EDACURRY2427] Open {analysis_info['review_file']}, write 'confirmed' or 'rejected' in the review_status column (and your name in 'reviewer'),")
         print("[EDACURRY2427] then run the tool again with the same arguments: the stored simulation results are reused and only the analysis is repeated.")
-        print("[EDACURRY2427] Answer N to the next question to keep those results.\n")
+        if not campaign_director.headless:
+            print("[EDACURRY2427] Answer N to the next question to keep those results.")
+        print("")
 
     # Headless run: there is nobody to answer, and the temporary directories hold the campaign results
     if campaign_director.headless:

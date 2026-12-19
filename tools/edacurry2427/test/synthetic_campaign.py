@@ -2,7 +2,11 @@
 a universe of thirteen defects built from the tool's own defect models, with result files, triage files and Defect
 Universe Details written by hand in a temporary folder. Nothing is simulated and no LLM is involved.
 
-Not a test by itself: it is imported by test_review_labels.py and test_coverage_summary.py."""
+EngineCampaign puts the same hand-made results, triage files and review file around a universe that the tool's own
+DefectEngine builds from a small netlist, so that the analysis, the labels and the Summary are tested with the records
+and the field names of the real universe (terminals, scope of the opens, parameters, collapsed and merged defects).
+
+Not a test by itself: it is imported by test_review_labels.py, test_coverage_summary.py and test_integration.py."""
 import contextlib
 import io
 import json
@@ -11,7 +15,9 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from src import ShortModel, OpenModel, OpenGateModel, ParametricModel, Analyzer, CoverageReportBuilder
+from src import Optimizer, DefectEngine, build_coverage_details
 from src import review
+import edacurry
 
 CMP_VARS = ["v_out", "i_q"]
 GOLDEN = {"v_out": 1.0, "i_q": 1e-3}
@@ -93,7 +99,7 @@ def log(**values) -> str:
 class Campaign:
     """Folders and files of one synthetic campaign. Every analyze() builds a new Analyzer, as a new run of the tool does."""
 
-    def __init__(self, folder, defects: list = None, golden: dict = None):
+    def __init__(self, folder, defects: list = None, golden: dict = None, netlist_text: str = None, details: dict = None):
         self.root = Path(folder)
         self.results = self.root / "simulation_results"
         self.output = self.root / "output"
@@ -103,11 +109,11 @@ class Campaign:
         for path in (self.results, self.triage):
             path.mkdir(parents=True, exist_ok=True)
         self.netlist = self.root / "tb_cell.hsp"
-        self.netlist.write_text("* synthetic netlist\n.SUBCKT cell a b c\nR1 a b r=1k\nR2 b c r=1k\n.ENDS\n")
+        self.netlist.write_text(netlist_text or "* synthetic netlist\n.SUBCKT cell a b c\nR1 a b r=1k\nR2 b c r=1k\n.ENDS\n")
         self.entry_point = self.root / "top.hsp"
         self.entry_point.write_text('* synthetic testbench\n.include "tb_cell.hsp"\n.end\n')
         self.universe = defects if defects is not None else universe()
-        self.details = universe_details(self.universe)
+        self.details = details if details is not None else universe_details(self.universe)
         self.write_details()
         self.write_golden(GOLDEN if golden is None else golden)
 
@@ -142,9 +148,10 @@ class Campaign:
     def analyze(self, **options) -> tuple:
         """Runs the analysis; returns the Analyzer and everything it printed."""
         options.setdefault("llm_triage", False)
+        github_token = options.pop("github_token", None)
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
-            analyzer = Analyzer(self.universe, TOLERANCE, CMP_VARS, self.results, None, self.netlist, self.entry_point,
+            analyzer = Analyzer(self.universe, TOLERANCE, CMP_VARS, self.results, github_token, self.netlist, self.entry_point,
                                 self.root / "netlists", self.output, test_limits=TEST_LIMITS, **options)
             analyzer.analyze()
         return analyzer, printed.getvalue()
@@ -177,15 +184,112 @@ class Campaign:
         row["review_status"], row["reviewer"], row["reviewer_note"] = decision, reviewer, note
         self.review_file.write_text(review.review_file_text(rows, ";"), encoding="utf-8")
 
+    def default_manifest(self) -> dict:
+        return manifest()
+
+    def engine_info(self) -> dict:
+        """What edacurry2427.py adds to the facts of the analysis from the defect engine; nothing without an engine."""
+        return {}
+
     def summary(self, analyzer=None, manifest_data: dict = None, with_details: bool = True) -> tuple:
         """The Defect Coverage Summary of the current state; returns the builder and the text. With an Analyzer, the
-        builder gets what edacurry2427.py gives it: the facts of the analysis, the name of the netlist and the details."""
+        builder gets what edacurry2427.py gives it: the facts of the analysis, the name of the netlist, what the defect
+        engine reports and the details."""
         analysis_info = None
         if analyzer is not None:
             analysis_info = analyzer.get_analysis_info()
             analysis_info["original_netlist_file"] = str(self.netlist)
+            analysis_info.update(self.engine_info())
         with contextlib.redirect_stdout(io.StringIO()):
-            builder = CoverageReportBuilder(manifest_data or manifest(), self.universe, analysis_info,
+            builder = CoverageReportBuilder(manifest_data or self.default_manifest(), self.universe, analysis_info,
                                             self.details if with_details else None)
             text = builder.build_coverage_report()
         return builder, text
+
+    def coverage_details(self) -> dict:
+        """Content of defect_coverage_details.json for the current state, as edacurry2427.py writes it."""
+        return json.loads(json.dumps(build_coverage_details(self.universe)))
+
+
+# A DUT with what the universe of the tool distinguishes: an instance with two parallel devices (M1), a diode-connected
+# transistor (M2), a long-channel transistor (M3), a BJT and a diode without principal parameters on the instance line
+# (Q1, D1), a value without a name (R1), two elements between the same two nodes (R1, R2), a source (V1, excluded), an
+# element type that the tool does not handle (S1), a multiplier that is not a whole number (R3) and two identical
+# parallel resistors that the tool merges (R4, R5).
+ENGINE_NETLIST = """* engine campaign
+.SUBCKT CELL in out vdd vss b1 e1 n1 n2
+M1 out in vss vss NMOD W=1u L=0.2u M=2
+M2 n1 n1 vdd vdd PMOD W=2u L=0.2u
+M3 n2 in vss vss NMOD W=1u L=3u
+Q1 vss b1 e1 QMOD
+R1 in out 10k
+R2 in out R=20k
+C1 out vss 1p
+D1 n2 vss DMOD area=2
+V1 b1 vss DC 0
+S1 out vss in vss SMOD
+R3 n1 n2 R=5k M=1.5
+R4 vdd n1 R=40k
+R5 vdd n1 R=40k
+.ENDS
+XDUT in out vdd 0 b1 e1 n1 n2 CELL
+.end
+"""
+
+
+class EngineCampaign(Campaign):
+    """A campaign folder around the universe that DefectEngine builds from a netlist (ENGINE_NETLIST by default), with
+    merge and collapse on, as edacurry2427.py builds it: the Defect Universe Details and the element list are the
+    engine's own."""
+
+    def __init__(self, folder, netlist_text: str = ENGINE_NETLIST, golden: dict = None, **manifest_changes):
+        root = Path(folder)
+        root.mkdir(parents=True, exist_ok=True)
+        changes = {"dut": "CELL", "perform_optimization": {"merge": True, "collapse": True}}
+        changes.update(manifest_changes)
+        self.manifest_data = manifest(**changes)
+        path = root / "tb_cell.hsp"
+        path.write_text(netlist_text)
+        with contextlib.redirect_stdout(io.StringIO()):
+            circuit = edacurry.parse_eldo(str(path))
+            Optimizer(circuit, str(path), self.manifest_data).optimize_merge()
+            # optimize_merge saves the merged netlist next to the tool sources: remove this test's copy
+            (Path(__file__).resolve().parent.parent / "optimized netlists" / f"optimized_{path.name}").unlink(missing_ok=True)
+            self.engine = DefectEngine(circuit, str(path), self.manifest_data)
+            defects = self.engine.generate_defect_universe()
+        super().__init__(folder, defects=defects, golden=golden, netlist_text=netlist_text,
+                         details=self.engine.get_universe_details())
+        self.elements_file = self.output / "defect_universe_elements.json"
+        with open(self.elements_file, "w") as f:
+            json.dump(self.engine.get_element_details(), f, indent=4)
+
+    def default_manifest(self) -> dict:
+        return self.manifest_data
+
+    def engine_info(self) -> dict:
+        return {"parametric_setup": self.engine.get_parametric_setup(),
+                "unsupported_elements": self.engine.get_unsupported_elements(),
+                "unresolved_multipliers": self.engine.get_unresolved_multipliers(),
+                "element_list_file": str(self.elements_file)}
+
+    def find(self, element: str, kind: str, what: str = None, scope: str = None, model: str = None) -> str:
+        """Id of the defect of the universe on an element: kind is short, open or parametric; what the terminals
+        ("D-S", "G") or MIN/MAX; scope and model tell the opens of one terminal apart."""
+        found = []
+        for defect in self.universe:
+            info = defect.get_info()
+            record = info["defect_record"]
+            if record["instance_name"] != f"CELL.{element}" or str(record["type"]) != kind:
+                continue
+            if kind == "parametric":
+                if what is not None and record["model_name"] != what:
+                    continue
+            elif what is not None and "-".join(info.get("terminals") or []) != what:
+                continue
+            if scope is not None and info.get("open_scope") != scope:
+                continue
+            if model is not None and record["model_name"] != model:
+                continue
+            found.append(record["id"])
+        assert len(found) == 1, (element, kind, what, scope, model, found)
+        return found[0]

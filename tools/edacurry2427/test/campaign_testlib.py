@@ -33,7 +33,7 @@ MANIFEST_COMMON = {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# "toy": the circuit of the reference toy campaign (diodes, 4-terminal BJTs, resistors; 32 defects, all fast)
+# "toy": the circuit of the reference toy campaign (diodes, 4-terminal BJTs, resistors; all its defects are fast)
 # ---------------------------------------------------------------------------------------------------------------------
 TOY_NETLIST = """* toy DUT: area-based weights of diodes and BJTs (edacurry2427)
 .SUBCKT toy in vss n1 n2 out1 out2 sub
@@ -73,26 +73,46 @@ TOY_MODELS = "".join(line + "\n" for line in TOY_TOP.splitlines() if line.starts
 TOY_TOP_WITH_MODEL_FILE = "".join(line + "\n" for line in TOY_TOP.splitlines() if not line.startswith(".model")).replace(
     '.include "tb_toy.hsp"', '.inc "models/toy_models.inc"\n.include "tb_toy.hsp"')
 
-# Detection status of each defect of the toy campaign, as obtained with the external headless driver on main
-# (id: (type, element, status)). The ids follow the enumeration of the defect universe.
+# Detection status of each defect of the toy campaign: id: (type, element, terminals or MIN/MAX, status). The ids follow
+# the enumeration of the defect universe; a collapsed defect is listed under the id and the terminals of the defect
+# that stands for its group (the opens of a two-terminal element; the shorts C-E and B-E, C-S and B-S of a transistor
+# whose collector and base are on one node).
+# Each status has been checked against the circuit (golden: v_n1 = 0.735 V, v_n2 = 0.682 V, v_out1 = 0.2525 V,
+# v_out2 = 0.1890 V, v_sub = 0 V; limits: golden +/- 5 %):
+# - shorts and opens that existed on main keep the status found there with the external headless driver: the resistor
+#   and diode defects move a measured node by 15 % or more; the shorts between vss and sub join two nodes at 0 V; no
+#   current flows in the substrate terminal (the model has no substrate junction), so its open, and every defect of
+#   RS, changes nothing;
+# - the collector open of Q1 and Q2 now leaves the base on vss (an open moves only its own terminal): the transistor
+#   saturates, its emitter-base voltage rises by Vt x ln(1.02 / 0.52) = 17 mV (reverse gain 1), which is +2.3 % on
+#   v_n1 (inside the limits) and +6.2 % on v_out1 (+8.0 % on v_out2): detected through the output;
+# - the base open still turns the transistor off (v_n1 = 2.78 V);
+# - parametric defects of the 10 kOhm and 100 kOhm resistors: MIN (half the value) doubles a diode current, +/- 18 mV,
+#   i.e. 6.4 % to 8.4 % of the output: detected; MAX (1.5 times the value) moves the output by 3.8 % (out1) and 4.9 %
+#   (out2): undetected. The two on out2 are close to the limit (DP19: -4.85 %, DP45: +4.92 %).
 TOY_REFERENCE = {
-    "D0": ("short", "toy.R1", "detected"), "D1": ("open", "toy.R1", "detected"),
-    "D4": ("short", "toy.Q1", "detected"), "D5": ("short", "toy.Q1", "undetected"),
-    "D6": ("short", "toy.Q1", "detected"), "D7": ("short", "toy.Q1", "undetected"),
-    "D8": ("short", "toy.Q1", "detected"), "D9": ("open", "toy.Q1", "detected"),
-    "D10": ("open", "toy.Q1", "detected"), "D11": ("open", "toy.Q1", "detected"),
-    "D12": ("open", "toy.Q1", "undetected"), "D13": ("short", "toy.R2", "detected"),
-    "D14": ("open", "toy.R2", "detected"), "D17": ("short", "toy.Q2", "detected"),
-    "D18": ("short", "toy.Q2", "undetected"), "D19": ("short", "toy.Q2", "detected"),
-    "D20": ("short", "toy.Q2", "undetected"), "D21": ("short", "toy.Q2", "detected"),
-    "D22": ("open", "toy.Q2", "detected"), "D23": ("open", "toy.Q2", "detected"),
-    "D24": ("open", "toy.Q2", "detected"), "D25": ("open", "toy.Q2", "undetected"),
-    "D26": ("short", "toy.D1", "detected"), "D27": ("open", "toy.D1", "detected"),
-    "D29": ("short", "toy.R3", "detected"), "D30": ("open", "toy.R3", "detected"),
-    "D32": ("short", "toy.D2", "detected"), "D33": ("open", "toy.D2", "detected"),
-    "D35": ("short", "toy.R4", "detected"), "D36": ("open", "toy.R4", "detected"),
-    "D38": ("short", "toy.RS", "undetected"), "D39": ("open", "toy.RS", "undetected"),
+    "D0": ("short", "toy.R1", "P-N", "detected"), "D1": ("open", "toy.R1", "P", "detected"),
+    "DP3": ("parametric", "toy.R1", "MIN", "detected"), "DP4": ("parametric", "toy.R1", "MAX", "undetected"),
+    "D6": ("short", "toy.Q1", "C-E", "detected"), "D7": ("short", "toy.Q1", "C-S", "undetected"),
+    "D10": ("short", "toy.Q1", "E-S", "detected"), "D11": ("open", "toy.Q1", "C", "detected"),
+    "D12": ("open", "toy.Q1", "B", "detected"), "D13": ("open", "toy.Q1", "E", "detected"),
+    "D14": ("open", "toy.Q1", "S", "undetected"),
+    "D15": ("short", "toy.R2", "P-N", "detected"), "D16": ("open", "toy.R2", "P", "detected"),
+    "DP18": ("parametric", "toy.R2", "MIN", "detected"), "DP19": ("parametric", "toy.R2", "MAX", "undetected"),
+    "D21": ("short", "toy.Q2", "C-E", "detected"), "D22": ("short", "toy.Q2", "C-S", "undetected"),
+    "D25": ("short", "toy.Q2", "E-S", "detected"), "D26": ("open", "toy.Q2", "C", "detected"),
+    "D27": ("open", "toy.Q2", "B", "detected"), "D28": ("open", "toy.Q2", "E", "detected"),
+    "D29": ("open", "toy.Q2", "S", "undetected"),
+    "D30": ("short", "toy.D1", "A-C", "detected"), "D31": ("open", "toy.D1", "A", "detected"),
+    "D33": ("short", "toy.R3", "P-N", "detected"), "D34": ("open", "toy.R3", "P", "detected"),
+    "DP36": ("parametric", "toy.R3", "MIN", "detected"), "DP37": ("parametric", "toy.R3", "MAX", "undetected"),
+    "D38": ("short", "toy.D2", "A-C", "detected"), "D39": ("open", "toy.D2", "A", "detected"),
+    "D41": ("short", "toy.R4", "P-N", "detected"), "D42": ("open", "toy.R4", "P", "detected"),
+    "DP44": ("parametric", "toy.R4", "MIN", "detected"), "DP45": ("parametric", "toy.R4", "MAX", "undetected"),
+    "D46": ("short", "toy.RS", "P-N", "undetected"), "D47": ("open", "toy.RS", "P", "undetected"),
+    "DP49": ("parametric", "toy.RS", "MIN", "undetected"), "DP50": ("parametric", "toy.RS", "MAX", "undetected"),
 }
+TOY_STATUSES = {identifier: entry[-1] for identifier, entry in TOY_REFERENCE.items()}
 
 # ---------------------------------------------------------------------------------------------------------------------
 # "slow": four resistors. Node "en" is near 0 V in the defect-free circuit; a short across R3 or an open of R4 raises
@@ -196,6 +216,19 @@ class Bench:
 
 def ids_of(universe) -> list:
     return [d.get_info()["defect_record"]["id"] for d in universe]
+
+
+# What a defect of the universe is, in the form of TOY_REFERENCE: (type, element, terminals or MIN/MAX)
+def identity_of(defect) -> tuple:
+    info = defect.get_info()
+    record = info["defect_record"]
+    what = record["model_name"] if str(record["type"]) == "parametric" else "-".join(info["terminals"])
+    return str(record["type"]), record["instance_name"], what
+
+
+# Number of defects of the "slow" universe that come before its first slow one (the short across R3)
+def fast_defects_before_the_first_slow_one(universe) -> int:
+    return next(index for index, defect in enumerate(universe) if identity_of(defect)[:2] == ("short", "slow.R3"))
 
 
 # ---------------------------------------------------------------------------------------------------------------------

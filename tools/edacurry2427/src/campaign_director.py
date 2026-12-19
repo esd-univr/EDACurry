@@ -17,7 +17,7 @@ from .simulator_engine import SimulatorEngine
 from .injector import Injector
 from .models import DefectModel
 from .campaign_store import (CampaignStore, CampaignError, GoldenSimulationError, SignatureMismatchError,
-                             IntegrityError, CampaignInterrupted, GOLDEN_TARGET, campaign_signature, defect_id as _id_of,
+                             IntegrityError, CampaignInterrupted, NothingSimulatedError, GOLDEN_TARGET, campaign_signature, defect_id as _id_of,
                              extract_metric_value, format_hms, now_iso, tool_revision, tool_sources_digest)
 import os
 import shutil
@@ -1264,6 +1264,20 @@ class CampaignDirector:
 
             # ---- integrity before the analysis: one result per defect, nothing else
             store.check_integrity(identifiers)
+
+            # ---- a campaign in which no simulation could be started has tested nothing. Every defect would be
+            # "unsimulated" and a report would state a coverage of 0 % for a circuit that was never simulated with a
+            # defect: a failure that hits every defect (the injection, the temporary files, the simulator library) is
+            # a fault of the run, to be corrected, not a result (Rules 3.3a, 3.3f).
+            outcomes = dict(index)
+            outcomes.update(new_results)
+            if identifiers and all((outcomes.get(identifier) or {}).get("simulation_attempted") is False for identifier in identifiers):
+                first = outcomes[identifiers[0]]
+                raise NothingSimulatedError(
+                    f"[CampaignDirector::run] FATAL ERROR: none of the {len(identifiers)} defects could be simulated: every "
+                    f"simulation failed before the simulator started. First error (@{identifiers[0]}): {first.get('error')}\n"
+                    f"No report is produced. The result files say why for each defect and are kept in {store.results_dir}: "
+                    f"correct the cause and run the same command again (defects that were not simulated are tried again).")
             session["status"] = "complete"
         except (CampaignInterrupted, KeyboardInterrupt, SystemExit):
             session["status"] = "interrupted"

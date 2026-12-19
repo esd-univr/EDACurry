@@ -53,6 +53,10 @@ class IntegrityError(CampaignError):
     """The stored results do not cover the defects of the campaign one to one."""
 
 
+class NothingSimulatedError(CampaignError):
+    """No simulation of the campaign could be started: there is nothing to report on."""
+
+
 class CampaignInterrupted(CampaignError):
     """The campaign was stopped on request before its end; the results written so far are valid."""
 

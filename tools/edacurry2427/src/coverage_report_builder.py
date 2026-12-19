@@ -11,28 +11,55 @@ from . import review
 
 
 # ======================================================================================================================
-# INTEGRATION NOTE - weight expressions printed in the Summary (Rule 3.5b)
+# Weight expressions printed in the Summary (Rule 3.5b)
 # The Summary states the weighting method and, with it, the expressions that the tool uses. This list describes what
-# DefectEngine.process_defects (universe.py) computes; it is plain text and it is the only place to update when a
-# weight changes there. Each entry: (element type, expressions).
+# DefectEngine (universe.py) computes; it is plain text and it is the only place to update when a weight changes there.
+# Each entry: (label, when it is printed, expressions). "When" is a tuple of element types (the entry is printed if the
+# DUT has such elements), or "multiplier" (some instance has M other than 1), "collapse" (the manifest asks for the
+# collapse of equivalent defects), "always".
 # ======================================================================================================================
 WEIGHT_EXPRESSIONS = [
-    ("Resistor", "open = R / 800 Ohm for each terminal; short = 800 Ohm / R; both 1 for a resistor without an 'r=' parameter"),
-    ("Capacitor", "open = 1 for each terminal; short = C / 100 fF, or 1 for a capacitor without a 'c=' parameter"),
-    ("Inductor", "open = 1 for each terminal; short = 1"),
-    ("Diode", "short = sqrt(A), open = (1 / A) / 2 for each terminal, where A = area / 1 um^2 for an area in square "
-              "metres, A = area for an area given as a factor of the unit device, A = 1 without an area"),
-    ("MOSFET", "drain-gate and gate-source short = W in um; drain-source short = 0.35 x W / L, or 0 for L > 2 um; "
-               "short to bulk = 1; drain open = source open = 1; gate open = 0.5 with open_model and 0.5 with "
-               "open_gate_model; bulk open = 0.2, not multiplied by M"),
-    ("BJT", "short = sqrt(A) and open = 1 / A for each terminal, with A as for the diode; short to substrate = 1; "
-            "substrate open = 0.2, not multiplied by M"),
-    ("JFET, MESFET", "with W and L: short to gate = W, drain-source short = 0.35 x W / L, or 0 for L > 2 um; with an area "
-                     "only: short = sqrt(area / 1 um^2); otherwise short = 1; open = 1 for each terminal"),
-    ("All elements", "the weights above are multiplied by the multiplier M of the instance, except where stated; a "
-                     "collapsed defect weighs as much as the defects it stands for, added together (Rule 3.5a)"),
-    ("Parametric", "1 for every parametric defect (Recommendation 3.5g)"),
+    ("Resistor", ("resistor",),
+     "short = 800 Ohm / R; open = (R / 800 Ohm) / 2 for each of the two terminals, so that the open of the resistor "
+     "(the two collapsed, Recommendation 3.1t) weighs R / 800 Ohm. Without a positive number as value on the instance "
+     "line (r=, or the first value without a name): short = 1, open = 1 for each terminal"),
+    ("Capacitor", ("capacitor",),
+     "short = C / 100 fF for C of 20 fF or more, C / 50 fF below 20 fF; open = 1 for each terminal. Without a positive "
+     "number as value on the instance line (c=, or the first value without a name): short = 1"),
+    ("Inductor", ("inductor",), "short = 1; open = 1 for each terminal"),
+    ("Diode", ("diode",),
+     "short = sqrt(A); open = (1 / A) / 2 for each terminal, so that the open of the diode weighs 1 / A; A = area / "
+     "1 um^2 for an area in square metres (below 1e-6), A = area for an area given as a factor of the unit device, "
+     "A = 1 without an area"),
+    ("MOSFET", ("mosfet",),
+     "drain-gate and gate-source short = W in um; drain-source short = 0.35 x W / L, or 0 for L > 2 um; each short to "
+     "bulk = 1; drain open = source open = 1; gate open = 0.5 with open_model plus 0.5 with open_gate_model; bulk open "
+     "= 0.2, or 0 when the manifest sets include_bulk_opens to false"),
+    ("BJT", ("bjt",),
+     "collector-base, collector-emitter and base-emitter short = sqrt(A); each short to substrate = 1; collector, base "
+     "and emitter open = 1 / A each; substrate open = 0.2, or 0 when the manifest sets include_bulk_opens to false; "
+     "A as for the diode"),
+    ("JFET, MESFET", ("jfet", "mesfet"),
+     "with W and L on the instance line: drain-gate and gate-source short = W in metres, drain-source short = 0.35 x "
+     "W / L, or 0 for L > 2 um; with an area only: short = sqrt(area / 1 um^2); otherwise short = 1; open = 1 for "
+     "each terminal"),
+    ("Multiplier M", "multiplier",
+     "every short weighs M times the value above, shorts to bulk and substrate included: each of the M parallel devices "
+     "of the instance has that short site, and all of them give the same circuit. Opens of an instance with a whole M "
+     "of 2 or more, two defects for each terminal and open model: the open in one of its M devices, which weighs M "
+     "times the value above (it stands for the M equivalent opens, Recommendation 3.1u), and the open of the "
+     "connection of the whole instance (Permission 3.2s), which weighs as one connection: the value above for a "
+     "MOSFET, 1 for each terminal of any other element. The bulk or substrate open exists once for the instance, with "
+     "the value above not multiplied by M. With an M that is not a whole number the opens disconnect the whole "
+     "instance and weigh int(M) times the value above"),
+    ("Collapsed defects", "collapse",
+     "a defect that stands for collapsed defects weighs the sum of their weights (Rule 3.5a): the two terminal opens "
+     "of a two-terminal element, and the shorts of one element that join the same two nodes"),
+    ("Parametric", "always", "1 for every parametric defect (Recommendation 3.5g)"),
 ]
+
+# Names of the principal quantities of the parametric defects, as the Summary prints them
+QUANTITY_NAMES = {"w_over_l": "W/L", "r": "resistance", "c": "capacitance", "l": "inductance", "is": "saturation current IS"}
 
 
 class CoverageReportBuilder:
@@ -112,6 +139,21 @@ class CoverageReportBuilder:
             if abs(value) >= factor:
                 return f"{value / factor:g} {prefix}{unit}"
         return f"{value:g} {unit}"
+
+
+    @staticmethod
+    def _fit(value: float, width: int) -> str:
+        """A weight in a column of the coverage table: two decimals when they fit, otherwise fewer, otherwise the
+        exponent notation with the digits that fit. The columns keep their width whatever the size of the DUT."""
+        for decimals in (2, 1, 0):
+            text = f"{value:{width}.{decimals}f}"
+            if len(text) <= width:
+                return text
+        for digits in range(width - 5, -1, -1):
+            text = f"{value:{width}.{digits}e}"
+            if len(text) <= width:
+                return text
+        return f"{value:.0e}"
 
 
     @staticmethod
@@ -239,6 +281,66 @@ class CoverageReportBuilder:
                 for record in records if isinstance(record, dict)]
 
 
+    def _element_categories(self) -> set:
+        """Element types of the DUT that have defects, from the universe and, when available, from the Defect
+        Universe Details (which also hold the elements whose defects all have weight 0)."""
+        categories = {str(info["defect_record"].get("component_category")) for info in self._infos()}
+        for record in self._detail_records() or []:
+            if "defect_id" in record and not record.get("No_2427_defect"):
+                categories.add(str(record.get("component_category")))
+        return categories
+
+
+    def _has_multipliers(self) -> bool:
+        """True if some element with defects has a multiplier M other than 1."""
+        values = [info["defect_record"].get("multiplier") for info in self._infos()]
+        values += [record.get("multiplier") for record in self._detail_records() or [] if "defect_id" in record]
+        for value in values:
+            try:
+                if value is not None and float(value) != 1.0:
+                    return True
+            except (TypeError, ValueError):
+                return True         # an M that is not a number
+        return False
+
+
+    def _elements_without_parametric(self):
+        """Elements that have short or open defects and no parametric defect at all: (number of elements with defects,
+        {element type: number without parametric defects}), or None without the Defect Universe Details. An element
+        whose parametric defects have weight 0 (excluded by the manifest, with their justification) has them."""
+        if not isinstance(self._universe_details, dict):
+            return None
+        elements = {}
+        for cell, records in self._universe_details.items():
+            for record in records if isinstance(records, list) else []:
+                if not isinstance(record, dict) or "defect_id" not in record or record.get("No_2427_defect"):
+                    continue
+                entry = elements.setdefault((cell, record.get("defect_instance")), [str(record.get("component_category")), False])
+                if str(record.get("defect_type")) == str(DefectType.PARAMETRIC):
+                    entry[1] = True
+        missing = {}
+        for category, has_parametric in elements.values():
+            if not has_parametric:
+                missing[category] = missing.get(category, 0) + 1
+        return len(elements), dict(sorted(missing.items()))
+
+
+    def _duplicate_shorts(self, infos: list) -> tuple:
+        """Shorts of the universe that join the same two nodes as another short: (number of them inside one element,
+        number of them in one subcircuit, whatever the element). Node names are local to a subcircuit, so shorts of
+        different subcircuit copies of a hierarchical DUT are not compared."""
+        by_instance, by_cell = {}, {}
+        for info in infos:
+            record = info["defect_record"]
+            if record.get("type") != DefectType.SHORT:
+                continue
+            nodes = frozenset(str(node) for node in (record.get("node_terminals") or []))
+            instance = str(record.get("instance_name"))
+            by_instance[(instance, nodes)] = by_instance.get((instance, nodes), 0) + 1
+            by_cell[(instance.split(".", 1)[0], nodes)] = by_cell.get((instance.split(".", 1)[0], nodes), 0) + 1
+        return (sum(count for count in by_instance.values() if count > 1), sum(count for count in by_cell.values() if count > 1))
+
+
     @staticmethod
     def _general_justification(text) -> str:
         """A zero-weight justification without the names that make it differ from defect to defect, so that equal
@@ -249,6 +351,17 @@ class CoverageReportBuilder:
         text = re.sub(r"the same node \([^)]*\)", "the same node (<node>)", text)
         text = re.sub(r"through the ports \S+ and \S+ of \S+", "through the ports <port> and <port> of <cell>", text)
         text = re.sub(r"^(Component|Parameter) \S+ is ", r"\1 <name> is ", text)
+        # Justifications written by the defect engine for collapsed shorts, parameters without a value and elements
+        # that the tool does not support
+        text = re.sub(r"collapsed into \S+?: the terminals \S+ are on the same pair of nodes as the terminals \S+",
+                      "collapsed into <defect>: the terminals <pair> are on the same pair of nodes as the terminals <pair>", text)
+        text = re.sub(r"^The typical value of parameter \S+ is ", "The typical value of parameter <name> is ", text)
+        text = re.sub(r"^Instance of subcircuit \S+, which ", "Instance of subcircuit <cell>, which ", text)
+        text = re.sub(r"the element type of \S+ from its name", "the element type of <name> from its name", text)
+        text = re.sub(r"no defect is enumerated for \S+$", "no defect is enumerated for <name>", text)
+        text = re.sub(r"^\S+ has (\d+) nodes, fewer ", r"<name> has \1 nodes, fewer ", text)
+        text = re.sub(r"parameter not found for \S+:", "parameter not found for <name>:", text)
+        text = re.sub(r"^\S+ component is excluded by ", "<master> component is excluded by ", text)
         return text
 
 
@@ -271,17 +384,30 @@ class CoverageReportBuilder:
 
     def recommendation_status(self) -> dict:
         """
-        For every recommendation and permission of Annex K: "exercised" or "not exercised" in this run, decided from
-        the manifest and from the universe and its records, never from a fixed list. Each entry below has its
-        criterion next to it. A clause that the tool cannot exercise at all (it needs a layout, process corners,
-        series merging, user-defined defects) is "not exercised" unconditionally. When the evidence is missing the
-        answer is "not exercised": declaring one clause too many is the safe side of Rule 3.7c.
+        For every recommendation and permission of Annex K: "exercised", "exercised in part" or "not exercised" in
+        this run, decided from the manifest and from the universe and its records, never from a fixed list. Each
+        entry below has its criterion next to it. A clause that the tool cannot exercise at all (it needs a layout,
+        process corners, series merging, user-defined defects) is "not exercised" unconditionally. When the evidence
+        is missing the answer is "not exercised": declaring one clause too many is the safe side of Rule 3.7c.
+        "Exercised in part" is for a recommendation that the tool follows for some defects or elements only; the
+        Summary then says for which (recommendation_notes).
         """
+        return self._recommendations()[0]
+
+
+    def recommendation_notes(self) -> dict:
+        """{clause: text} for the clauses whose status needs a qualification: what was done in part, or to what a
+        permission was applied."""
+        return self._recommendations()[1]
+
+
+    def _recommendations(self) -> tuple:
         infos = self._infos()
         records = [info["defect_record"] for info in infos]
         optimization = self._manifest.get("perform_optimization", {}) or {}
         collapse_enabled = bool(optimization.get("collapse", False))
         merge_enabled = bool(optimization.get("merge", False))
+        notes = {}
 
         def of_type(defect_type):
             return [info for info in infos if info["defect_record"].get("type") == defect_type]
@@ -291,41 +417,101 @@ class CoverageReportBuilder:
         applied_codes = {(record.get("undetectability_reason"), record.get("reason_code")) for record in applied}
         series_short_labels = [record for record in applied if record.get("reason_code") == "SHORT_ONE_OF_N_SERIES"]
 
-        # Two shorts with weight > 0 on the same pair of nodes of one instance give the same circuit: if any is left,
-        # same-topology defects have not been collapsed
-        short_sites = [(info["defect_record"].get("instance_name"), frozenset(info["defect_record"].get("node_terminals") or []))
-                       for info in shorts]
-        duplicate_shorts = len(short_sites) != len(set(short_sites))
+        # Two shorts with weight > 0 on the same pair of nodes give the same circuit. Inside one element the tool
+        # collapses them when collapsing is on; across elements it does not.
+        duplicates_in_element, duplicates_in_cell = self._duplicate_shorts(infos)
 
         def all_models(infos_of_kind, key, test):
             values = [info.get(key) for info in infos_of_kind if info.get(key) is not None]
             return bool(values) and all(test(float(value)) for value in values)
         gate_opens = [info for info in opens if info.get("r1") is not None]
 
+        # 3.1n: parametric defects exist; in part when some elements with defects have none
+        parametric_status = bool(parametric)
+        without = self._elements_without_parametric()
+        if parametric and without is not None and without[1]:
+            parametric_status = "part"
+            by_type = ", ".join(f"{category}: {count}" for category, count in without[1].items())
+            notes["3.1n"] = (f"{sum(without[1].values())} of the {without[0]} elements with defects have no parametric defect "
+                             f"({by_type}): see Section 4")
+
+        # 3.1t: collapsing is on and the two terminal opens of some two-terminal element were collapsed into one
+        def collapsed_terminal_opens(info):
+            record = info["defect_record"]
+            if record.get("component_category") not in ("resistor", "capacitor", "inductor", "diode"):
+                return False
+            if info.get("collapsed_from"):
+                return True
+            return self._open_scope(info) in (None, "terminal") and (record.get("collapsed") or 0) >= 2
+        terminal_opens_collapsed = collapse_enabled and any(collapsed_terminal_opens(info) for info in opens)
+
+        # 3.1x: merging is on and the tool merged something ('merged' of a record is the number of design-intent
+        # elements merged into its element; the optimizer also reports them in the manifest)
+        merged_instances = {str(record.get("instance_name")) for record in records if (record.get("merged") or 0) >= 2}
+        merged_instances |= {str(name) for name in (self._manifest.get("merged_elements") or {})}
+        merged = merge_enabled and bool(merged_instances)
+        if merged:
+            notes["3.1x"] = (f"{len(merged_instances)} element(s) of the universe stand for identical parallel elements that the "
+                             f"tool merged; the number merged into each is in the key 'merged' of its records (Rule 3.1l)")
+
+        # 3.1z: bulk opens left out by the manifest, or the bulk (substrate) opens of the single devices of an instance
+        # with M >= 2 left out, only the open of the bulk of the whole instance being in the universe
+        shared_instance_opens = [info for info in opens if self._open_scope(info) == "instance" and
+                                 (info["defect_record"].get("component_category"), tuple(info.get("terminals") or ())) in
+                                 (("mosfet", ("B",)), ("bjt", ("S",)))]
+        bulk_opens_out = not self._manifest.get("include_bulk_opens", True)
+        if bulk_opens_out:
+            notes["3.1z"] = "every bulk and substrate open has weight 0 (manifest key include_bulk_opens is false)"
+        elif shared_instance_opens:
+            notes["3.1z"] = (f"{len(shared_instance_opens)} transistor instance(s) with M of 2 or more have one bulk or substrate "
+                             f"open for the whole instance: the bulk opens of their single devices are left out")
+
+        # 3.2p: collapsing is on and no two shorts of one element are left on the same pair of nodes. In part when
+        # shorts of different elements join the same two nodes: those are not collapsed.
+        same_topology = collapse_enabled and not duplicates_in_element
+        # The count is made inside each subcircuit, where node names are comparable. A hierarchical DUT can also have
+        # shorts of elements of different subcircuit instances on the same two nodes of the design: not counted here.
+        cells = {str(info["defect_record"].get("instance_name")).split(".", 1)[0] for info in shorts}
+        across_cells = (" (counted inside each subcircuit instance of the DUT; shorts of elements of different subcircuit "
+                        "instances on the same two nodes are not counted and not collapsed either)") if len(cells) > 1 else ""
+        if same_topology and duplicates_in_cell:
+            same_topology = "part"
+            notes["3.2p"] = (f"shorts on the same pair of nodes are collapsed inside one element only: {duplicates_in_cell} of "
+                             f"the {len(shorts)} shorts of the universe join two nodes that the short of another element "
+                             f"also joins, and are simulated and weighted as separate defects{across_cells}")
+        elif same_topology and len(cells) > 1:
+            # Nothing found inside the subcircuits, and nothing known across them: the safe statement is "in part"
+            same_topology = "part"
+            notes["3.2p"] = ("shorts on the same pair of nodes are collapsed inside one element only; inside each subcircuit "
+                             "instance of the DUT no two shorts of different elements join the same two nodes, and shorts of "
+                             "elements of different subcircuit instances are not compared")
+        elif same_topology:
+            notes["3.2p"] = ("shorts on the same pair of nodes are collapsed inside one element; no two shorts of different "
+                             "elements of the universe join the same two nodes")
+
         exercised = {
             # --- 3.1 Universe ---
-            "3.1n": bool(parametric),                         # the universe has parametric defects
+            "3.1n": parametric_status,                        # the universe has parametric defects (see above)
             "3.1o": False,                                    # no threshold for parasitic passives is applied
             "3.1p": False,                                    # needs a layout
             "3.1q": False,                                    # needs a layout
             "3.1r": False,                                    # no process monitor is classified
             # the Analyzer wrote the two flags in the Defect Universe Details (it reports it in analysis_info)
             "3.1s": bool(self._analysis_info.get("universe_details_annotated")),
-            "3.1t": collapse_enabled,                         # opens of two-terminal elements collapsed (manifest)
+            "3.1t": terminal_opens_collapsed,                 # opens of two-terminal elements collapsed (see above)
             "3.1u": "one_of_m" in open_scopes,                # the universe has opens of one of M parallel devices
             "3.1v": False,                                    # series elements are not identified
             "3.1w": False,                                    # trimming is not analysed
-            "3.1x": merge_enabled,                            # parallel elements merged (manifest)
+            "3.1x": merged,                                   # parallel elements merged by the tool (see above)
             "3.1y": False,                                    # series elements are not merged
-            "3.1z": not self._manifest.get("include_bulk_opens", True),   # bulk opens left out (manifest)
+            "3.1z": bulk_opens_out or bool(shared_instance_opens),        # bulk opens left out (see above)
             "3.1aa": False,                                   # no user-defined defect
             # --- 3.2 Models and injection ---
             "3.2m": all_models(shorts, "r", lambda r: r >= 100.0),        # resistance of every short model in use
             "3.2n": all_models([i for i in opens if i.get("r1") is None], "r", lambda r: r <= 1e9),   # open model
             # gate-open model that puts the gate midway between drain and source: equal resistors to the two
             "3.2o": bool(gate_opens) and all(float(i["r1"]) == float(i.get("r2", 0)) for i in gate_opens),
-            # collapse is on and no two shorts of the universe have the same topology (see duplicate_shorts)
-            "3.2p": collapse_enabled and not duplicate_shorts,
+            "3.2p": same_topology,                            # same-topology shorts collapsed (see above)
             "3.2q": all_models(parametric, "df_pdk", lambda value: value == 2.0),   # DF_PDK of every parametric defect
             "3.2r": bool(parametric),                         # a MIN and a MAX defect model are generated
             "3.2s": {"one_of_m", "instance"} <= open_scopes,  # opens of one device and of the whole instance
@@ -335,7 +521,7 @@ class CoverageReportBuilder:
             "3.2v": (review.POTENTIALLY_UNDETECTABLE, "OPEN_ONE_OF_N_PARALLEL") in applied_codes,
             "3.2w": any(r.get("component_category") in ("resistor", "inductor", "capacitor") for r in series_short_labels),
             "3.2x": any(r.get("component_category") == "mosfet" for r in series_short_labels),
-            "3.2y": False,                                    # both gate-open models are always simulated
+            "3.2y": False,                                    # both gate-open models are always simulated, also for M > 1
             # --- 3.3 Coverage ---
             "3.3i": True,                                     # the table has the combined coverage of shorts and opens
             "3.3j": False,                                    # one process corner only
@@ -356,7 +542,9 @@ class CoverageReportBuilder:
             # --- 3.7 Summary ---
             "3.7d": bool(self._manifest.get("test_description")),         # the manifest describes the tests
         }
-        return {clause: "exercised" if value else "not exercised" for clause, value in exercised.items()}
+        status = {clause: "exercised in part" if value == "part" else "exercised" if value else "not exercised"
+                  for clause, value in exercised.items()}
+        return status, {clause: note for clause, note in notes.items() if status[clause] != "not exercised"}
 
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -407,12 +595,33 @@ class CoverageReportBuilder:
         # Simulator settings (Recommendation 3.3l) and what the campaign recorded about itself
         out += self._format_kv("Simulator Accuracy", self._manifest.get("simulator_accuracy") or "Not declared in the manifest (key simulator_accuracy)")
         meta = info.get("campaign_meta") or {}
-        simulator = meta.get("simulator") or (f"ngspice {meta['ngspice_version']}" if meta.get("ngspice_version") else None)
+        version = str(meta.get("ngspice_version") or "")
+        simulator = meta.get("simulator") or (version if version.lower().startswith("ngspice") else f"ngspice {version}" if version else None)
         if simulator:
             out += self._format_kv("Simulator", simulator)
+        # The settings that the tool sends to the simulator for every simulation, as the campaign recorded them in
+        # its signature (they bear on the accuracy of Recommendation 3.3l, whatever the manifest declares)
+        commands = [str(command).split(": ", 1)[-1] for command in ((meta.get("signature_inputs") or {}).get("simulator_commands") or [])]
+        if commands:
+            out += self._format_kv("Simulator Settings", f"sent by the tool for every simulation: {'; '.join(commands)}. Every "
+                                                         f"other setting is the simulator's default or comes from the entry point")
+        # The time-out is a fact of each stored result (key timeout_s): a later pass of the campaign with a longer
+        # time-out simulates again only the time-outs of the pass before, so the results of one campaign can have
+        # different time-outs. Results that do not record theirs leave what the campaign recorded for its last run.
+        result_timeouts = info.get("result_timeouts") or {}
         timeout = meta.get("timeout_s", meta.get("timeout"))
-        if timeout is not None:
-            out += self._format_kv("Simulation Time-out", f"{timeout} s for each defect")
+        if len(result_timeouts) == 1:
+            (seconds, count), = result_timeouts.items()
+            out += self._format_kv("Simulation Time-out", f"{seconds} s for each defect ({count} results)")
+        elif result_timeouts:
+            parts = ", ".join(f"{count} with {seconds} s" for seconds, count in
+                              sorted(result_timeouts.items(), key=lambda item: float(item[0])))
+            out += self._format_kv("Simulation Time-out", f"the results were obtained with different time-outs: {parts}. A "
+                                   f"pass of the campaign with a longer time-out simulates again only the defects that "
+                                   f"timed out before; each result carries its own time-out (key timeout_s)")
+        elif timeout is not None:
+            out += self._format_kv("Simulation Time-out", f"{timeout} s, as recorded for the last run of the campaign (the "
+                                   f"results do not record their own)")
 
         process_model_info = self._manifest.get("process_model", {})
         if not process_model_info:
@@ -488,13 +697,50 @@ class CoverageReportBuilder:
                     out += self._format_item(f"{count} element(s) [{', '.join(categories)}]: {rationale}")
             else:
                 out += self._format_kv("Elements without defects", "None (no element is marked No_2427_defect)")
+
+        # What the defect universe does not cover, as reported by the defect engine: elements of a type that the tool
+        # cannot handle, and instances whose multiplier is not a whole number of devices
+        info = self._analysis_info
+        element_file = Path(info["element_list_file"]).name if info.get("element_list_file") else "the element list"
+        if info.get("unsupported_elements") is not None:
+            unsupported = list(info["unsupported_elements"])
+            if unsupported:
+                sample = ", ".join(str(name) for name in unsupported[:5]) + (", ..." if len(unsupported) > 5 else "")
+                out += self._format_kv("Unsupported Elements", f"{len(unsupported)} element(s) of a kind that the tool cannot "
+                                       f"handle ({sample}): none of their defects is in the defect universe, so the "
+                                       f"coverage stated here does not cover them. They are marked No_2427_defect above and "
+                                       f"'supported': false in {element_file}")
+            else:
+                out += self._format_kv("Unsupported Elements", "None: the tool enumerates the defects of every element of "
+                                                               "the DUT that is not excluded above")
+        if info.get("unresolved_multipliers") is not None:
+            unresolved = list(info["unresolved_multipliers"])
+            if unresolved:
+                sample = ", ".join(str(name) for name in unresolved[:5]) + (", ..." if len(unresolved) > 5 else "")
+                out += self._format_kv("Unresolved Multipliers", f"{len(unresolved)} instance(s) with a multiplier M that is not "
+                                       f"a whole number of devices ({sample}): their opens disconnect the whole instance, "
+                                       f"no open of a single device is enumerated, and their weights use the integer part "
+                                       f"of M (key 'note' of their records)")
+            else:
+                out += self._format_kv("Unresolved Multipliers", "None: every multiplier M is a whole number of devices")
         return out
 
 
     def _weighting_and_sampling(self, m_all: dict) -> str:
         out = self._format_kv("Weighting Method", "Based on circuit element type and or model name")
+        # Rule 3.5b: the expressions in use, for the element types that this DUT has
         out += "   - Weight expressions (Rule 3.5b):\n"
-        for element, expression in WEIGHT_EXPRESSIONS:
+        categories = self._element_categories()
+        collapse_enabled = bool((self._manifest.get("perform_optimization", {}) or {}).get("collapse", False))
+        for element, when, expression in WEIGHT_EXPRESSIONS:
+            if when == "multiplier":
+                if not self._has_multipliers():
+                    expression = "every element with defects has M = 1: no weight is multiplied"
+            elif when == "collapse":
+                if not collapse_enabled:
+                    expression = "no defect is collapsed (manifest key perform_optimization.collapse is false)"
+            elif when != "always" and not categories & set(when):
+                continue
             out += self._format_item(f"{element}: {expression}")
         out += self._format_kv("Parametric Weight", "Uniform weight = 1.0")
         # Rule 3.3g: when only a part of the universe was simulated, the Summary says so and what it does to the
@@ -536,8 +782,9 @@ class CoverageReportBuilder:
             return out
         for justification, count, categories in self._group_by_justification(zero):
             out += self._format_item(f"{count} defect(s) [{', '.join(categories)}]: {justification}")
-        out += self._format_paragraph("Names of nodes, ports and cells are replaced by <...>; the text for each defect is in the "
-                                      "Defect Universe Details (key z_w_j).", initial_indent="      ", subsequent_indent="      ")
+        out += self._format_paragraph("Names of nodes, ports, cells, defects and terminal pairs are replaced by <...>; the text "
+                                      "for each defect is in the Defect Universe Details (key z_w_j).",
+                                      initial_indent="      ", subsequent_indent="      ")
         return out
 
 
@@ -577,34 +824,111 @@ class CoverageReportBuilder:
 
         # Rule 3.2k: DF_PDK and the parameters that the parametric defects change
         if parametric:
-            df_pdk = " / ".join(f"{value:g}" for value in values(parametric, "df_pdk"))
-            out += self._format_kv("Parametric Model", f"DF_PDK = {df_pdk}; one MIN and one MAX defect for each affected parameter set listed below")
-            by_element = {}
-            for info in parametric:
-                category = str(info["defect_record"].get("component_category"))
-                for name, typical, corner in self._parameters(info):
-                    entry = by_element.setdefault((category, str(name).lower()), set())
-                    try:
-                        entry.add(round((float(corner) - float(typical)) / abs(float(typical)) * 100.0, 2))
-                    except (TypeError, ValueError, ZeroDivisionError):
-                        pass
-            out += "   - Parametric Params and PDK corner deviations from typical:\n"
-            for (category, name), deviations in sorted(by_element.items()):
-                corner_text = ", ".join(f"{deviation:+g}%" for deviation in sorted(deviations)) or "not available"
-                out += self._format_item(f"{category} {name}: corners at {corner_text}")
-            # Where the corners come from: the universe says it per defect when it can; otherwise they are the values
-            # that the tool assumes (no PDK corner file is read)
-            sources = sorted({str(info.get("corner_source")) for info in parametric if info.get("corner_source")})
-            if sources:
-                source_text = ("Source of the corners, as recorded by the defect universe: " + ", ".join(sources) +
-                               " ('manifest' = manifest key pdk_corners; 'assumed' = default of the tool)")
-            elif self._manifest.get("pdk_corners"):
-                source_text = "The manifest gives PDK corners (key pdk_corners); corners not given there are assumed defaults of the tool"
-            else:
-                source_text = "The corner deviations are assumed defaults of the tool (after the Annex E example); PDK corners are not read"
-            out += self._format_kv("PDK Corner Source", source_text)
+            out += self._parametric_models(parametric)
         else:
             out += self._format_kv("Parametric Model", "No parametric defect in the universe")
+        # Recommendation 3.1n asks for parametric defects in each element: the elements that have none are stated
+        without = self._elements_without_parametric()
+        if without is not None and (parametric or without[1]):
+            total, missing = without
+            if missing:
+                by_type = ", ".join(f"{category}: {count}" for category, count in missing.items())
+                out += self._format_kv("Without Parametric", f"{sum(missing.values())} of the {total} elements with defects have "
+                                       f"no parametric defect ({by_type}): none of the parameters that the tool deviates for "
+                                       f"their element type is a number on their instance line (e.g. it is set in the device "
+                                       f"model). Recommendation 3.1n is followed for the other elements only")
+            else:
+                out += self._format_kv("Without Parametric", f"None: each of the {total} elements with defects has its two "
+                                                             f"parametric defects")
+        return out
+
+
+    def _parametric_models(self, parametric: list) -> str:
+        """DF_PDK, the principal quantity of each element type with the instance parameter through which it is
+        deviated, and the PDK corners with their origin (Rule 3.2k). The corners come from the defect engine
+        (analysis_info["parametric_setup"], i.e. DefectEngine.get_parametric_setup()); without it they are computed
+        back from the values that the defects carry."""
+        out = ""
+        setup = self._analysis_info.get("parametric_setup") or {}
+        corners = setup.get("corners") or {}
+        found_df = sorted({float(info["df_pdk"]) for info in parametric if info.get("df_pdk") is not None})
+        df_values = found_df or ([float(setup["df_pdk"])] if setup.get("df_pdk") is not None else [])
+        df_pdk = " / ".join(f"{value:g}" for value in df_values) or "not available"
+        out += self._format_kv("Parametric Model", f"DF_PDK = {df_pdk}; one MIN and one MAX defect for each element that "
+                               f"has parametric defects (Recommendations 3.1n, 3.2r), which move its principal quantity "
+                               f"below and above typical. MAX: typical + DF_PDK x (corner on that side - typical), Rule 3.2d; MIN: "
+                               f"typical - DF_PDK x (typical - corner on that side), but not below that corner / DF_PDK, "
+                               f"Rule 3.2e")
+
+        source_words = {"assumed": "assumed by the tool", "manifest": "manifest key pdk_corners"}
+
+        def corner_text(key: str):
+            corner = corners.get(key)
+            if not corner:
+                return None
+            return (f"corners {corner['low'] * 100:+g}% / {corner['high'] * 100:+g}% from typical "
+                    f"({source_words.get(str(corner.get('source')), str(corner.get('source')))})")
+
+        # What the defects of the universe change, by element type
+        by_category = {}
+        for info in parametric:
+            category = str(info["defect_record"].get("component_category"))
+            entry = by_category.setdefault(category, {"quantities": set(), "names": set(), "deviations": {}, "sources": set()})
+            if info.get("principal_quantity"):
+                entry["quantities"].add(str(info["principal_quantity"]))
+            if info.get("corner_source"):
+                entry["sources"].add(str(info["corner_source"]))
+            for name, typical, corner in self._parameters(info):
+                entry["names"].add(str(name).lower())
+                try:
+                    deviation = round((float(corner) - float(typical)) / abs(float(typical)) * 100.0, 2)
+                    entry["deviations"].setdefault(str(name).lower(), set()).add(deviation)
+                except (TypeError, ValueError, ZeroDivisionError):
+                    pass
+
+        out += "   - Principal quantity of each element type, PDK corners:\n"
+        sources = set()
+        for category, entry in sorted(by_category.items()):
+            names = sorted(entry["names"])
+            single = [quantity for quantity in entry["quantities"] if f"{category}.{quantity}" in corners]
+            if len(entry["quantities"]) == 1 and single:
+                # One principal quantity, deviated through one instance parameter
+                quantity = single[0]
+                through = ", ".join(names)
+                text = f"{category}: {QUANTITY_NAMES.get(quantity, quantity)}, deviated through the instance parameter {through}"
+                if quantity == "w_over_l":
+                    text += " with L as it is"
+                text += f"; {corner_text(f'{category}.{quantity}')}"
+                sources.add(str(corners[f"{category}.{quantity}"].get("source")))
+                out += self._format_item(text)
+            elif corners and names and all(f"{category}.{name}" in corners for name in names):
+                # Several principal parameters, each with its corners, moved together
+                parts = "; ".join(f"{name}: {corner_text(f'{category}.{name}')}" for name in names)
+                sources.update(str(corners[f"{category}.{name}"].get("source")) for name in names)
+                out += self._format_item(f"{category}: the instance parameters {', '.join(names)}, moved together, each in the "
+                                         f"direction that lowers (MIN) or raises (MAX) the current of the transistor. {parts}")
+            else:
+                # No corner table from the defect engine: the deviations of the corner values that the defects carry
+                parts = "; ".join(f"{name}: corners at " + (", ".join(f"{deviation:+g}%" for deviation in sorted(entry["deviations"].get(name, ()))) or "not available")
+                                  for name in names)
+                sources.update(entry["sources"])
+                out += self._format_item(f"{category}: {parts}")
+
+        # Where the corners come from (no PDK corner file is read)
+        sources.discard("None")
+        if sources == {"assumed"}:
+            source_text = ("All assumed by the tool, the same on both sides of typical: 27.5% for the W/L of a MOSFET, 25% for "
+                           "the other quantities. No PDK corner file is read; the manifest can give them (key pdk_corners)")
+        elif sources == {"manifest"}:
+            source_text = "All given by the manifest (key pdk_corners)"
+        elif sources:
+            source_text = ("Given by the manifest (key pdk_corners) where marked so above; the others are assumed by the tool "
+                           "(27.5% for the W/L of a MOSFET, 25% for the other quantities)")
+        elif self._manifest.get("pdk_corners"):
+            source_text = "The manifest gives PDK corners (key pdk_corners); corners not given there are assumed defaults of the tool"
+        else:
+            source_text = "The corner deviations are assumed defaults of the tool; PDK corners are not read"
+        out += self._format_kv("PDK Corner Source", source_text)
         return out
 
 
@@ -648,6 +972,12 @@ class CoverageReportBuilder:
                                          f"{confirmed}; proposed by an LLM and applied without review: {unreviewed}")
             out += self._format_paragraph("The reason code and the explanation of each defect are in defect_coverage_details.json "
                                           "and in the Defect Universe Details.", initial_indent="      ", subsequent_indent="      ")
+            by_id_only = self._analysis_info.get("labels_by_id_only_applied") or 0
+            if by_id_only:
+                out += self._format_paragraph(f"{by_id_only} of the labels by an engineer applied here identify their defect by "
+                                              f"its id only (no instance_name in the triage file): the tool could not check "
+                                              f"that they were written for the defects that have those ids in this universe.",
+                                              initial_indent="      ", subsequent_indent="      ")
 
         # LLM proposals: waiting, or applied on the manifest switch
         pending = [record for record in records if record.get("pending_llm_proposal")]
@@ -804,17 +1134,17 @@ class CoverageReportBuilder:
         )
         coverage_report += (
             f"| {'Total Weight':<20} | "
-            f"{m_shorts['total_weight']:7.2f} | "
-            f"{m_opens['total_weight']:7.2f} | "
-            f"{m_hard['total_weight']:8.2f} | "
-            f"{m_param['total_weight']:7.2f} |\n"
+            f"{self._fit(m_shorts['total_weight'], 7)} | "
+            f"{self._fit(m_opens['total_weight'], 7)} | "
+            f"{self._fit(m_hard['total_weight'], 8)} | "
+            f"{self._fit(m_param['total_weight'], 7)} |\n"
         )
         coverage_report += (
             f"| {'Detectable Weight':<20} | "
-            f"{m_shorts['detectable_weight']:7.2f} | "
-            f"{m_opens['detectable_weight']:7.2f} | "
-            f"{m_hard['detectable_weight']:8.2f} | "
-            f"{m_param['detectable_weight']:7.2f} |\n"
+            f"{self._fit(m_shorts['detectable_weight'], 7)} | "
+            f"{self._fit(m_opens['detectable_weight'], 7)} | "
+            f"{self._fit(m_hard['detectable_weight'], 8)} | "
+            f"{self._fit(m_param['detectable_weight'], 7)} |\n"
         )
         coverage_report += table_sep + "\n"
 
@@ -841,9 +1171,10 @@ class CoverageReportBuilder:
         coverage_report += "\n"
 
         # Clauses not exercised in this run, computed from the manifest, the universe and the results (Rule 3.7c)
-        status = self.recommendation_status()
+        status, notes = self._recommendations()
         not_exercised_clauses = [f"{clause})" for clause, value in status.items() if value == "not exercised"]
         exercised_clauses = [f"{clause})" for clause, value in status.items() if value == "exercised"]
+        partial_clauses = [f"{clause})" for clause, value in status.items() if value == "exercised in part"]
 
         def sort_key(clause_str):
             parts = clause_str.rstrip(")").split(".")
@@ -869,6 +1200,22 @@ class CoverageReportBuilder:
         )
         coverage_report += self._format_paragraph(", ".join(sorted(set(exercised_clauses), key=sort_key)) or "None",
                                                   initial_indent="     ", subsequent_indent="     ") + "\n"
+        # A recommendation followed for some defects or elements only is neither of the two: it is listed apart, with
+        # what was done and what was not
+        coverage_report += self._format_paragraph(
+            "- Recommendations and permissions exercised in part (see the notes):",
+            initial_indent="   ",
+            subsequent_indent="     "
+        )
+        coverage_report += self._format_paragraph(", ".join(sorted(set(partial_clauses), key=sort_key)) or "None",
+                                                  initial_indent="     ", subsequent_indent="     ") + "\n"
+        coverage_report += "   - Notes on the clauses above:\n"
+        if notes:
+            for clause in sorted(notes, key=lambda c: sort_key(f"{c})")):
+                coverage_report += self._format_item(f"{clause}) {notes[clause]}")
+        else:
+            coverage_report += "      None\n"
+        coverage_report += "\n"
 
         # Limits of this run that the user declares (manifest key known_limitations)
         known_limitations = []
@@ -958,7 +1305,16 @@ class CoverageReportBuilder:
         # =====================================================================
         coverage_report += self._format_section_header("7. DETAILED LOG ATTACHMENTS")
         coverage_report += self._format_kv("Per-defect Status Log", "See defect_coverage_details.json file")
-        coverage_report += self._format_kv("Defect Universe Details", "See defect_universe_details.json file")
+        # The Defect Universe Details are two files: the defects of each element (Rule 3.1g) and the list of the circuit
+        # elements with the node on each terminal (Rule 3.1f)
+        element_file = self._analysis_info.get("element_list_file")
+        if element_file:
+            coverage_report += self._format_kv("Defect Universe Details", f"See defect_universe_details.json file (the defects "
+                                               f"of each element, Rule 3.1g) and {Path(element_file).name} file (every circuit "
+                                               f"element of the DUT with its type, model, multiplier and the node on each "
+                                               f"terminal, Rule 3.1f)")
+        else:
+            coverage_report += self._format_kv("Defect Universe Details", "See defect_universe_details.json file")
         if self._analysis_info.get("review_file_exists"):
             coverage_report += self._format_kv("LLM Proposal Review", f"See {Path(self._analysis_info['review_file']).name} file")
 

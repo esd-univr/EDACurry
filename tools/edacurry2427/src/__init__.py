@@ -26,6 +26,7 @@ from .simulator_engine import SimulatorEngine
 from .campaign_director import CampaignDirector
 
 from .analyzer import Analyzer
+from .analyzer import build_coverage_details
 
 from .llm_manager import LlmManager
 

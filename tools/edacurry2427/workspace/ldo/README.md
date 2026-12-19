@@ -44,3 +44,6 @@ With these changes the defect-free LDO passes all 93 checks under ngspice-42 (ty
 python3 edacurry2427.py -dut ldo -i top.hsp -m workspace/ldo/manifest_ldo.json -t <timeout_s>
 python3 edacurry2427.py -dut ldo -m workspace/ldo/manifest_ldo.json --universe-only
 ```
+
+Command-line options, manifest keys, output files, stored results (resume, restart), triage labels and the review of LLM proposals are described once for all workspaces in the "Usage" section of
+[`../bandgap/README.md`](../bandgap/README.md#usage).

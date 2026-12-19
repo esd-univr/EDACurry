@@ -4,6 +4,7 @@ result (NOTE 1 of Rule 3.3f).
 
 - the golden simulation that times out, fails or measures nothing stops the campaign before any defect;
 - an error while injecting a defect, or a worker process that dies, gives a result that says so and the campaign goes on;
+- a campaign in which no simulation at all could be started stops with an error instead of going on to a report;
 - a time-out is decided by the watchdog on the duration of each simulation, and a second pass with a longer time-out
   simulates again only the defects that timed out;
 - stored results are reused only for the same campaign signature (defects, netlist, testbench, model files, simulator),
@@ -24,7 +25,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent))
 import campaign_testlib as lib
 from src.campaign_director import (CampaignError, GoldenSimulationError, SignatureMismatchError, IntegrityError,
-                                   _Progress)
+                                   NothingSimulatedError, _Progress)
 from src.campaign_store import CampaignStore, load_campaign_meta
 from src.simulator_engine import SimulatorEngine
 
@@ -97,8 +98,12 @@ def test_worker_failures_do_not_stop_the_campaign():
                                      lib.stopped_once_defect("DX3", "toy.R1", "in", "n1", marker)]
         meta = bench.director(universe=universe).run(bench.circuit, 60, "hspice")
         assert meta["status"] == "complete"
-        assert meta["counts"] == {"defects": 35, "results": 35, "simulated": 33, "timeouts": 0, "simulation_errors": 0,
-                                  "not_attempted": 2}, meta["counts"]
+        # The defects of the toy universe, plus the three that fail on purpose: one of them is simulated in the end
+        toy = len(bench.universe)
+        assert toy == len(lib.TOY_REFERENCE) and [lib.identity_of(defect) for defect in bench.universe] == \
+            [entry[:3] for entry in lib.TOY_REFERENCE.values()]
+        assert meta["counts"] == {"defects": toy + 3, "results": toy + 3, "simulated": toy + 1, "timeouts": 0,
+                                  "simulation_errors": 0, "not_attempted": 2}, meta["counts"]
         assert bench.result_ids() == set(lib.ids_of(universe))
         # Injection error: no simulation was attempted, with the error text; the old keys are still there
         failed = bench.result("DX1")
@@ -122,9 +127,36 @@ def test_worker_failures_do_not_stop_the_campaign():
         before = mtimes(bench)
         bench.director(universe=universe).run(bench.circuit, 60, "hspice")
         session = last_session(bench)
-        assert (session["reused"], session["to_simulate"], session["rerun_not_attempted"]) == (33, 2, 2), session
+        assert (session["reused"], session["to_simulate"], session["rerun_not_attempted"]) == (toy + 1, 2, 2), session
         after = mtimes(bench)
         assert {name for name in before if before[name] != after[name]} == {"DX1.json", "DX2.json"}
+
+
+def test_campaign_without_any_simulation_stops():
+    with tempfile.TemporaryDirectory() as d:
+        bench = lib.Bench(Path(d), "toy", lib.TOY_NETLIST, lib.TOY_TOP, lib.TOY_CMP_VARS)
+        # Every injection fails (as it would with a netlist that the tool reads in another way than the simulator):
+        # the golden simulation is fine, and each defect ends as "not attempted"
+        broken = [lib.missing_element_defect(f"DX{i}", "toy") for i in range(3)]
+        message = expect(NothingSimulatedError, lambda: bench.director(universe=broken).run(bench.circuit, 60, "hspice"))
+        assert "none of the 3 defects could be simulated" in message and "First error (@DX0)" in message, message
+        assert "RNOTHERE" in message and "No report is produced" in message, message
+        # The campaign is marked as failed; the results, which say why, are kept, and the next run tries again
+        meta = load_campaign_meta(bench.results)
+        assert meta["status"] == "failed" and meta["sessions"][-1]["status"] == "failed"
+        assert meta["counts"] == {"defects": 3, "results": 3, "simulated": 0, "timeouts": 0, "simulation_errors": 0,
+                                  "not_attempted": 3}, meta["counts"]
+        assert bench.result_ids() == {"DX0", "DX1", "DX2"} and (bench.results / "golden_report.json").exists()
+        assert all(bench.result(i)["simulation_attempted"] is False and bench.result(i)["error"] for i in bench.result_ids())
+        expect(NothingSimulatedError, lambda: bench.director(universe=broken).run(bench.circuit, 60, "hspice"))
+        assert last_session(bench)["rerun_not_attempted"] == 3
+        # It is a CampaignError: the tool prints the message and stops before the analysis (see edacurry2427.py)
+        assert issubclass(NothingSimulatedError, CampaignError)
+
+        # One defect that is simulated is enough for the campaign to complete: the failures are then stated one by
+        # one in the results and the analysis reports them as unsimulated
+        meta = bench.director(universe=broken + bench.universe[:1]).run(bench.circuit, 60, "hspice", restart=True)
+        assert meta["status"] == "complete" and meta["counts"]["not_attempted"] == 3 and meta["counts"]["simulated"] == 1
 
 
 def test_simulator_process_that_dies_is_a_simulation_without_result():
@@ -305,6 +337,7 @@ TESTS = [
     test_progress_counters,
     test_golden_failure_stops_the_campaign,
     test_worker_failures_do_not_stop_the_campaign,
+    test_campaign_without_any_simulation_stops,
     test_simulator_process_that_dies_is_a_simulation_without_result,
     test_timeout_by_the_watchdog_and_second_pass,
     test_director_stops_a_simulation_whose_watchdog_failed,

@@ -20,9 +20,16 @@ import threading
 import multiprocessing as mp
 import requests
 import sys
-from textual.app import App, ComposeResult
-from textual.containers import Grid
-from textual.widgets import Header, Footer, RichLog
+import collections
+from .campaign_store import load_campaign_meta
+
+# The dashboard is optional: without Textual, or without a terminal, the triage runs with plain progress lines
+try:
+    from textual.app import App, ComposeResult
+    from textual.containers import Grid
+    from textual.widgets import Header, Footer, RichLog
+except ImportError:
+    App = None
 
 
 class WorkerStdoutStream:
@@ -46,50 +53,55 @@ class WorkerStdoutStream:
             self._buffer = ""
 
 
-class TriageDashboard(App):
-    # Textual dashboard mirroring CampaignDirector style for parallel LLM triage
-    CSS = """
-    Grid {
-        grid-size: 2;
-        grid-gutter: 1;
-        padding: 1;
-    }
-    RichLog {
-        border: round cyan;
-        height: 100%;
-    }
-    """
+if App is not None:
 
-    def __init__(self, workers_count: int, log_queue: mp.Queue):
-        super().__init__()
-        self._workers_count = workers_count
-        self._log_queue = log_queue
-        self._logs = {}
+    class TriageDashboard(App):
+        # Textual dashboard mirroring CampaignDirector style for parallel LLM triage
+        CSS = """
+        Grid {
+            grid-size: 2;
+            grid-gutter: 1;
+            padding: 1;
+        }
+        RichLog {
+            border: round cyan;
+            height: 100%;
+        }
+        """
 
-    def compose(self) -> ComposeResult:
-        yield Header(show_clock=True)
-        with Grid():
-            for i in range(self._workers_count):
-                log_widget = RichLog(highlight=True, markup=False, wrap=True)
-                log_widget.border_title = f"LLM Worker #{i}"
-                self._logs[i] = log_widget
-                yield log_widget
-        yield Footer()
+        def __init__(self, workers_count: int, log_queue: mp.Queue):
+            super().__init__()
+            self._workers_count = workers_count
+            self._log_queue = log_queue
+            self._logs = {}
 
-    def on_mount(self) -> None:
-        self.set_interval(0.05, self._drain_queue)
+        def compose(self) -> ComposeResult:
+            yield Header(show_clock=True)
+            with Grid():
+                for i in range(self._workers_count):
+                    log_widget = RichLog(highlight=True, markup=False, wrap=True)
+                    log_widget.border_title = f"LLM Worker #{i}"
+                    self._logs[i] = log_widget
+                    yield log_widget
+            yield Footer()
 
-    def _drain_queue(self) -> None:
-        while not self._log_queue.empty():
-            try:
-                slot_id, message = self._log_queue.get_nowait()
-                if slot_id in self._logs:
-                    if message == "__CLEAR__":
-                        self._logs[slot_id].clear()
-                    else:
-                        self._logs[slot_id].write(message)
-            except Exception:
-                break
+        def on_mount(self) -> None:
+            self.set_interval(0.05, self._drain_queue)
+
+        def _drain_queue(self) -> None:
+            while not self._log_queue.empty():
+                try:
+                    slot_id, message = self._log_queue.get_nowait()
+                    if slot_id in self._logs:
+                        if message == "__CLEAR__":
+                            self._logs[slot_id].clear()
+                        else:
+                            self._logs[slot_id].write(message)
+                except Exception:
+                    break
+
+else:
+    TriageDashboard = None
 
 
 # ======================================================================================================================
@@ -356,6 +368,33 @@ def _execute_triage_worker(
         print(f"[Analyzer::llm_triage] Error during triage execution for @{defect_id}: {e}\n")
 
 
+# Keys of the Defect Universe Details that the Defect Coverage Details repeat for each defect, next to the keys of its
+# record: what the defect is applied to (terminals, scope of an open, parameters of a parametric defect) and, for a
+# collapsed defect, the defects it stands for. With them a status can be traced to its defect without the id alone.
+COVERAGE_DETAIL_KEYS = ("terminals", "terminal_index", "open_scope", "parameters", "collapsed_from")
+
+
+def build_coverage_details(defect_universe, instance_paths: dict = None) -> dict:
+    """Content of defect_coverage_details.json: {defect id: record}. Every key of the defect record keeps its name and
+    its place; the keys of COVERAGE_DETAIL_KEYS follow (null when they do not apply to the defect), then 'note' when
+    the universe attached one and, for a hierarchical DUT, 'instance_path' besides the name of the per-instance
+    subcircuit copy."""
+    details = {}
+    for defect in defect_universe:
+        info = defect.get_info()
+        record = dict(info["defect_record"])
+        for key in COVERAGE_DETAIL_KEYS:
+            record[key] = info.get(key)
+        if info.get("note"):
+            record["note"] = info["note"]
+        if instance_paths:
+            copy_name, _, element = str(record["instance_name"]).partition(".")
+            if element and copy_name in instance_paths:
+                record["instance_path"] = f"{instance_paths[copy_name]}.{element}"
+        details[record["id"]] = record
+    return details
+
+
 def _id_order(defect_id: str):
     """Sort key that puts D2 before D10."""
     match = re.match(r"([A-Za-z_]*)(\d+)$", str(defect_id))
@@ -376,11 +415,11 @@ class Analyzer:
     _llm_manager: LlmManager
     _pool: Optional[mp.Pool]
     _manager: Optional[mp.Manager]
-    _dashboard_app: Optional[TriageDashboard]
+    _dashboard_app: Optional[object]
 
     def __init__(self, defect_universe, tolerance_limit, cmp_vars, simulation_results_dir, github_token, circuit_path,
                  entry_point_path, netlist_dir, output_dir, llm_triage=True, test_limits=None,
-                 accept_unreviewed_llm_classification=False, llm_backend=None, instance_paths=None):
+                 accept_unreviewed_llm_classification=False, llm_backend=None, instance_paths=None, headless=None):
         if defect_universe is None:
             raise ValueError("[Analyzer] Initialization error: no defect universe has been provided")
         self._defect_universe_dict = {
@@ -441,6 +480,9 @@ class Analyzer:
         # Hierarchical DUT: instance path of every per-instance subcircuit copy (see hierarchy.py), to name the
         # elements in the review file as the designer knows them
         self._instance_paths = instance_paths or {}
+        # True: the LLM triage runs without the dashboard, with plain progress lines (batch, nohup, logs). None: decided
+        # when the triage starts, from the presence of a terminal, as the campaign director does.
+        self._headless = headless
 
         self._pool = None
         self._manager = None
@@ -510,10 +552,37 @@ class Analyzer:
                     completed_count += 1
                     if self._dashboard_app:
                         self._dashboard_app.title = f"LLM Triage Status: {completed_count}/{total_items} processed"
+                    else:
+                        # Without the dashboard: what went wrong in the workers, and one plain line per defect
+                        self._print_worker_problems(log_queue)
+                        print(f"[Analyzer] LLM triage: {completed_count}/{total_items} processed (@{target})", flush=True)
 
         finally:
             if self._dashboard_app:
                 self._dashboard_app.call_from_thread(self._dashboard_app.exit)
+
+    # The workers print everything to the queue of the dashboard. Without a dashboard only the lines that report a
+    # problem are shown (the answers are in the triage files).
+    @staticmethod
+    def _print_worker_problems(log_queue) -> None:
+        while not log_queue.empty():
+            try:
+                _, message = log_queue.get_nowait()
+            except Exception:
+                break
+            if re.search(r"error|warning|not usable|unable|left as it is", str(message), re.IGNORECASE):
+                print(f"[Analyzer] LLM triage worker: {' '.join(str(message).split())}", flush=True)
+
+    # The dashboard needs Textual and an interactive terminal; otherwise the triage runs headless
+    def _triage_headless(self) -> bool:
+        if self._headless or TriageDashboard is None:
+            return True
+        if self._headless is False:
+            return False
+        try:
+            return not (sys.stdout.isatty() and sys.stdin.isatty())
+        except Exception:
+            return True
 
     def _run_parallel_triage(self, triage_requests: list, workers_num: int, llama_server_url: str) -> None:
         print(f"[Analyzer::analyze] Starting parallel triage across {workers_num} workers...")
@@ -530,6 +599,22 @@ class Analyzer:
         log_queue = self._manager.Queue()
 
         self._pool = ctx.Pool(workers_num)
+
+        if self._triage_headless():
+            # No terminal to draw on (batch run, nohup, output to a file): same work, plain progress lines
+            self._dashboard_app = None
+            print(f"[Analyzer] LLM triage of {len(triage_requests)} defects on {workers_num} workers, without the dashboard "
+                  f"(headless)", flush=True)
+            try:
+                self._execute_triage_tasks(triage_requests, workers_num, llama_server_url, log_queue)
+                self._print_worker_problems(log_queue)
+            finally:
+                self._pool.terminate()
+                self._pool.join()
+                self._pool = None
+                self._manager.shutdown()
+                self._manager = None
+            return
 
         self._dashboard_app = TriageDashboard(
             workers_count=workers_num,
@@ -637,6 +722,10 @@ class Analyzer:
         triage_requests = []
         ignored_results = []
         not_attempted = 0
+        # Time-out with which each stored result was simulated (key timeout_s of the result). A second pass of the
+        # campaign with a longer time-out simulates again only the time-outs of the first, so one campaign can hold
+        # results obtained with different time-outs: the Summary states them from here, not from the last run.
+        result_timeouts = collections.Counter()
         simulation_files = sorted(f for f in os.listdir(self._simulation_results_dir) if f.endswith(".json") and f != "golden_report.json")
 
         for simulation_file in simulation_files:
@@ -668,6 +757,9 @@ class Analyzer:
                 record.set_unsimulated_detail(f"simulation not attempted: {' '.join(str(error).split())[:300]}")
                 not_attempted += 1
                 continue
+
+            if content.get("timeout_s") is not None:
+                result_timeouts[str(content["timeout_s"])] += 1
 
             if content.get("timeout_limit_exceeded", False) or content.get("simulation_error", False):
                 is_detected = False
@@ -710,6 +802,7 @@ class Analyzer:
                   f"their simulation): their status stays 'unsimulated'")
         self._analysis_info["ignored_results"] = len(ignored_results)
         self._analysis_info["not_attempted"] = not_attempted
+        self._analysis_info["result_timeouts"] = dict(result_timeouts)
         return triage_requests
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -812,7 +905,8 @@ class Analyzer:
             f"[Analyzer::analyze] Found {len(to_be_processed)} undetected/unknown defects. Preparing parallel triage...")
         self._llm_manager.start_llama_server()
         workers_num = self._llm_manager.get_parallel_workers()
-        server_url = "http://127.0.0.1:11434/completion"
+        # The manager starts llama-server on its usual port; a manager that serves elsewhere says where
+        server_url = getattr(self._llm_manager, "server_url", None) or "http://127.0.0.1:11434/completion"
 
         try:
             self._run_parallel_triage(to_be_processed, workers_num, server_url)
@@ -833,6 +927,8 @@ class Analyzer:
                   "not_applied": 0, "stale": 0}
         proposals = []          # (defect id, outcome, fingerprint of the proposal)
         unknown_ids = []
+        by_id_only = []         # labels of an engineer that name their defect by its id alone
+        by_id_only_applied = 0
 
         index = self._index_triage_files()
         for defect_id in sorted(index, key=_id_order):
@@ -853,6 +949,12 @@ class Analyzer:
 
             outcome = review.evaluate_label(data, info, status, self._instance_path(info["defect_record"]["instance_name"]))
             is_llm = outcome.source == "llm"
+            # The ids are serial numbers: they move when the defect universe changes (another netlist, another
+            # version of the tool). A label that also names its element is checked against it (review.evaluate_label);
+            # one that does not keeps working, and is counted.
+            if not is_llm and not review.names_its_defect(data):
+                by_id_only.append(defect_id)
+                by_id_only_applied += outcome.action == "apply"
 
             if outcome.action == "apply":
                 self._apply_undetectable(record, outcome, outcome.explanation)
@@ -905,6 +1007,14 @@ class Analyzer:
         if unknown_ids:
             print(f"[Analyzer::analyze] Warning: {len(unknown_ids)} triage files refer to defects that are not in the current "
                   f"defect universe and have been ignored (e.g. {', '.join(unknown_ids[:5])})")
+
+        if by_id_only:
+            print(f"[Analyzer::analyze] WARNING: {len(by_id_only)} labels written by an engineer identify their defect by its "
+                  f"id only (e.g. {', '.join(by_id_only[:5])}). The ids change when the defect universe changes: check that "
+                  f"each label still describes its defect, and add \"instance_name\" (optionally \"defect_type\" and "
+                  f"\"terminals\") to the label, so that the tool ignores it if its id moves to another defect")
+        self._analysis_info["labels_by_id_only"] = len(by_id_only)
+        self._analysis_info["labels_by_id_only_applied"] = by_id_only_applied
 
         self._review_proposals(proposals, counts)
         self._analysis_info["label_counts"] = counts
@@ -1074,6 +1184,11 @@ class Analyzer:
 
     # What the campaign recorded about itself (time-out, simulator version, ...), if it wrote the file
     def _load_campaign_meta(self) -> Optional[dict]:
+        # The campaign director keeps them in a subfolder of the results (see campaign_store.py)
+        meta = load_campaign_meta(self._simulation_results_dir)
+        if meta is not None:
+            return meta
+        # A file written by another driver, next to the results or to the outputs
         for folder in (self._simulation_results_dir, self._output_dir):
             path = folder / "campaign_meta.json"
             if path.exists():

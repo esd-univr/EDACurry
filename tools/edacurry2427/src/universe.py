@@ -1,7 +1,7 @@
 # @author: Christian Checchetti (chris22checchetti@gmail.com
 # The universe class analyses the circuit and provide the defect universe details and the defect universe
 
-from .utility import Optimizer, ComponentCategorizer, ComponentCategory, DefectType, dut_subckt_names
+from .utility import Optimizer, ComponentCategorizer, ComponentCategory, DefectType, dut_subckt_names, positional_value
 from .models import DefectModel, OpenModel, OpenGateModel, ShortModel, ParametricModel
 from .hierarchy import dut_node_map
 
@@ -96,6 +96,19 @@ class DefectEngine:
         "jfet": ("D", "G", "S"),
         "bjt": ("C", "B", "E", "S")
     }
+
+    # Justifications of the two kinds of defects that the tool excludes on purpose with a weight of 0 (Rule 3.1m), in
+    # the tool's own words. The Defect Coverage Summary prints them with the number of defects that each one covers.
+    # Drain-source short of a transistor whose channel is longer than 2 um (the threshold of process_defects): the
+    # largest spot defect that the tool considers is 1.5 um wide and cannot reach across such a channel.
+    LONG_CHANNEL_JUSTIFICATION = ("Excluded with weight 0: the channel of this transistor is longer than 2 µm, and a spot defect "
+                                  "wide enough to bridge drain and source across it (more than 1.5 µm) is taken as too improbable "
+                                  "to be a short site")
+    # Open of the bulk (MOSFET) or substrate (BJT) terminal, left out when the manifest sets include_bulk_opens to
+    # false (Permission 3.1z)
+    SHARED_WELL_JUSTIFICATION = ("Excluded with weight 0 on request of the manifest (include_bulk_opens is false): the {terminal} "
+                                 "of this transistor is common to the other transistors on it, and an open that isolates this "
+                                 "terminal from it is taken as too improbable to be a defect site")
 
     def __init__(self, circuit: edacurry.Circuit, filename : Path | str, manifest_data: dict):
         if circuit is None:
@@ -405,7 +418,8 @@ class DefectEngine:
     # performance too low and too high (see performance_parameters). Each record names every parameter that it changes,
     # with the typical value, the value at the process corner and the defective value of Rules 3.2d and 3.2e for
     # DF_PDK; 'parameter_name', 'typical_value' and 'pdk_corner_value' repeat the first one. An element without any of
-    # its principal parameters on the instance line has no parametric defect.
+    # its principal parameters on the instance line has no parametric defect. The value of a resistor, capacitor or
+    # inductor written without a name is its principal parameter ('r', 'c', 'l'), marked "positional" in the list.
     def _parametric_records(self, el: dict, parameters) -> list:
         category = el["category"].value
         mode, quantity, candidates = self.performance_parameters[category]
@@ -446,6 +460,10 @@ class DefectEngine:
                     corner_value = typical * round(1 + (high if side == "MAX" else low), 12)
                     defective = ComponentCategorizer.calculate_defective_param_value(typical, corner_value, side, self._df_pdk)
                 changed.append({"name": name, "typical_value": typical, "corner_value": corner_value, "defective_value": defective})
+                if name.lower() == el.get("positional_value"):
+                    # The value is written without a name on the instance line ("R1 a b 10k"): the injection finds it
+                    # by its position
+                    changed[-1]["positional"] = True
                 sources.add(source)
                 labels.append(f"±{high * 100:g}%" if high == -low else f"{low * 100:+g}%/{high * 100:+g}%")
             first = changed[0] if changed else None
@@ -592,6 +610,10 @@ class DefectEngine:
         if exclusion is not None:
             return [self._excluded_record(el, exclusion)]
 
+        # A value written without a name ("R1 a b 10k") is in 'parameters' under the name of the principal parameter
+        # (see utility.positional_value)
+        el["positional_value"] = positional_value(component)[0]
+
         # Find weight for short and open using the weighting list of the Annex E example (E.2)
         resistance = self._positive(self._param(parameters, "r"), el["instance"])
         capacitance = self._positive(self._param(parameters, "c"), el["instance"])
@@ -657,7 +679,7 @@ class DefectEngine:
             elif (t1, t2) == ("D", "S"):
                 if length > 2e-6:
                     short_weight = 0
-                    z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
+                    z_w_j = self.LONG_CHANNEL_JUSTIFICATION
                 else:
                     # weight depends on the channel's aspect ratio (Annex E example)
                     short_weight = (width / length) * 0.35
@@ -684,7 +706,7 @@ class DefectEngine:
         if self._manifest_data["include_bulk_opens"]:
             records.append(self._shared_open_record(el, "B", 0.2))
         else:
-            records.append(self._shared_open_record(el, "B", 0, "Since transistors share a common bulk, opens in the bulk connection are deemed reasonably unlikely and assigned a weight of 0, as indicated in the manifest file"))
+            records.append(self._shared_open_record(el, "B", 0, self.SHARED_WELL_JUSTIFICATION.format(terminal="bulk")))
 
         # Parametric: the ratio W/L, through W
         records.extend(self._parametric_records(el, parameters))
@@ -710,7 +732,7 @@ class DefectEngine:
                     short_weight = float(w_param[1])
                 elif float(l_param[1]) > 2e-6:
                     short_weight = 0
-                    z_w_j = "Source-drain shorts are assigned a weight of 0 in this design for transistors with gates longer than 2 µm, since defects larger than 1.5 µm are not considered reasonably likely"
+                    z_w_j = self.LONG_CHANNEL_JUSTIFICATION
                 else:
                     short_weight = (float(w_param[1]) / float(l_param[1])) * 0.35
             elif area_param is not None:
@@ -757,7 +779,7 @@ class DefectEngine:
             if self._manifest_data["include_bulk_opens"]:
                 records.append(self._shared_open_record(el, "S", 0.2))
             else:
-                records.append(self._shared_open_record(el, "S", 0, "Since transistors share a common substrate, opens in the substrate connection are deemed reasonably unlikely and assigned a weight of 0, as indicated in the manifest file"))
+                records.append(self._shared_open_record(el, "S", 0, self.SHARED_WELL_JUSTIFICATION.format(terminal="substrate")))
 
         # Parametric: the multiplier M and the area set the weights, they are not principal parameters
         records.extend(self._parametric_records(el, parameters))

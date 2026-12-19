@@ -61,6 +61,35 @@ def apply_merge_plan(circuit, merge_plan : dict):
             set_merged_multiplier(kept, len(removed) + 1)
 
 
+# Value of a resistor, capacitor or inductor written without a name, as in "R1 a b 10k": (name, index), where name is
+# the name under which the tool knows that value ('r', 'c' or 'l') and index the position of the value among the
+# parameters of the element. It is the first value without a name on the instance line: the values that SPICE dialects
+# allow after it without a name are temperature coefficients. (None, None) for another element type, for an element
+# that gives the value by name, and when the first unnamed value is not a number (an expression, which the tool does
+# not evaluate): such an element keeps the default weights and has no parametric defect.
+# The defect universe (Optimizer.get_structure) and the injection (ParametricModel.inject) both use this function, so
+# that the parametric defect changes the same value that set the weights.
+def positional_value(component):
+    category = ComponentCategory.from_string(str(component.name), True)
+    name = {ComponentCategory.RESISTOR: "r", ComponentCategory.CAPACITOR: "c",
+            ComponentCategory.INDUCTOR: "l"}.get(category[0] if category else None)
+    if name is None:
+        return None, None
+    first = None
+    for index, parameter in enumerate(component.parameters):
+        left = ParamValueAnalyzer.get_param_info(parameter.left)
+        if isinstance(left, str) and left.lower() == name:
+            return None, None
+        if first is None and parameter.left is None:
+            first = index
+    if first is None:
+        return None, None
+    value = ParamValueAnalyzer.get_param_info(component.parameters[first].right)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None, None
+    return name, first
+
+
 class DefectType (StrEnum):
     SHORT = "short"
     OPEN = "open"
@@ -553,6 +582,12 @@ class Optimizer:
                         # Collect parameters based on their type
                         #parameters.append((ParamValueAnalyzer.get_param_info(parameter.left), ParamValueAnalyzer.get_param_info(parameter.right)))
                         extracted_params.append((ParamValueAnalyzer.get_param_info(parameter.left),ParamValueAnalyzer.get_param_info(parameter.right)))
+                    # The value of a resistor, capacitor or inductor is usually written without a name ("R1 a b 10k"):
+                    # it gets the name of the principal parameter, so that it sets the weights and has parametric
+                    # defects like a value written as "r=10k"
+                    value_name, value_index = positional_value(component)
+                    if value_name is not None:
+                        extracted_params[value_index] = (value_name, extracted_params[value_index][1])
                     parameters = []
                     for extracted_param in self._name_positional_area(str(component.name), extracted_params, comp_master or ""):
                         # Check if param ia really a param for the given component

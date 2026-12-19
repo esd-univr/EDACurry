@@ -10,7 +10,7 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 import math
-from .utility import DefectRecord, DefectType, ParamValueAnalyzer, apply_merge_plan
+from .utility import DefectRecord, DefectType, ParamValueAnalyzer, apply_merge_plan, positional_value
 
 import sys
 from pathlib import Path
@@ -559,7 +559,8 @@ class ParametricModel(DefectModel):
 
 
     # 'parameters' lists every parameter that the defect changes: {"name", "typical_value", "corner_value",
-    # "defective_value"}; the defect engine computes the defective values (Rules 3.2d and 3.2e). Without it, the defect
+    # "defective_value"}, plus "positional": true when the parameter is the value of the element written without a
+    # name on the instance line; the defect engine computes the defective values (Rules 3.2d and 3.2e). Without it, the defect
     # changes 'parameter_name' and the defective value is computed here from the corner, as before.
     def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, parameter_name, typical_value, pdk_corner_value, parameters=None, df_pdk=None, **details):
         try:
@@ -623,7 +624,12 @@ class ParametricModel(DefectModel):
         # Modify every parameter of the defect by injecting its defective value. The element keeps its multiplier:
         # a parametric defect changes the whole instance (all its parallel devices).
         for parameter in self._parameters:
-            target_param = edacurry.find_parameter(component, parameter["name"])
+            if parameter.get("positional"):
+                # The value of a resistor, capacitor or inductor written without a name ("R1 a b 10k")
+                value_name, value_index = positional_value(component)
+                target_param = component.parameters[value_index] if value_name == str(parameter["name"]).lower() else None
+            else:
+                target_param = edacurry.find_parameter(component, parameter["name"])
             if target_param is None:
                 raise ValueError(f"[ParametricModel::inject] Parameter {parameter['name']} not found in the component {component_name} @{self._defect_id}\n")
             target_param.right = edacurry.Double(parameter["defective_value"])

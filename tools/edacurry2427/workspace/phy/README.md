@@ -11,6 +11,9 @@ This workspace is meant for the defect universe only (parsing takes several minu
 python3 edacurry2427.py -dut phy -m workspace/phy/manifest_phy.json --universe-only
 ```
 
+Command-line options, manifest keys, output files, stored results (resume, restart), triage labels and the review of LLM proposals are described once for all workspaces in the "Usage" section of
+[`../bandgap/README.md`](../bandgap/README.md#usage).
+
 Stimuli and checkers of the testbench are Verilog-A modules (state machines, PRBS checker, deserializer, PLL model)
 that ngspice cannot run, so this workspace has no simulation entry point.
 

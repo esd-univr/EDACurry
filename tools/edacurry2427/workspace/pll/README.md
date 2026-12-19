@@ -10,6 +10,9 @@ This workspace is meant for the defect universe only:
 python3 edacurry2427.py -dut pll -m workspace/pll/manifest_pll.json --universe-only
 ```
 
+Command-line options, manifest keys, output files, stored results (resume, restart), triage labels and the review of LLM proposals are described once for all workspaces in the "Usage" section of
+[`../bandgap/README.md`](../bandgap/README.md#usage).
+
 A fault-simulation campaign would need an ngspice equivalent of the Verilog-A stimulus and checker `pll_stim`
 (`src/checker/pll_checker.va` upstream). Unlike the LDO checker, its sequence is not fixed: it polls the lock signal
 every 100 ns and the next measurements and states start from the instant of lock, so an equivalent testbench must
