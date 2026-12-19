@@ -10,6 +10,9 @@ This workspace is meant for the defect universe only:
 python3 edacurry2427.py -dut saradc -m workspace/saradc/manifest_saradc.json --universe-only
 ```
 
+Command-line options, manifest keys, output files, stored results (resume, restart), triage labels and the review of LLM proposals are described once for all workspaces in the "Usage" section of
+[`../bandgap/README.md`](../bandgap/README.md#usage).
+
 The digital controller of the converter is written in SystemVerilog (`src/digital/` upstream) and is an empty
 subcircuit (`saradc_11b_dig_top`) in the netlist; stimuli and checkers are Verilog-A modules. A fault-simulation
 campaign would need a mixed-signal co-simulation that ngspice alone does not provide.

@@ -21,6 +21,15 @@
       "upper": 0.007
     }
   },
+  "test_description": "Transient of 110 ms with the enable at 25 ms. Three measurements of the output replace the Verilog-A checker of the benchmark (checker/bg_checker.va), at the same instants and with the same limits: below 10 mV at 10 ms (disabled), between 1.395 V and 1.405 V at 50 ms, and at most 7 mV between the values at 50 ms and at 100 ms.",
+  "simulator_accuracy": "Default tolerances of ngspice (reltol 1e-3) and trapezoidal integration. The benchmark does not state the simulator settings of its design verification, so the two accuracies cannot be compared.",
+  "unused_circuitry": [],
+  "known_limitations": [
+    "One process corner (typical), without mismatch.",
+    "The benchmark gives no PDK corners: the parametric defects use the corners that the tool assumes (Section 4).",
+    "The 4 bipolar transistors have no parametric defect (Section 4).",
+    "Shorts of different elements on the same pair of nodes are simulated and weighted as separate defects."
+  ],
   "llm_triage": false,
   "include_bulk_opens": true,
   "perform_optimization": {

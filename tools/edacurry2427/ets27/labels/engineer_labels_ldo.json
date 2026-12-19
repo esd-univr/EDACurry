@@ -1,0 +1,2648 @@
+[
+  {
+    "defect_id": "D15",
+    "instance_name": "AND2__XI83_XI137.Mptrans25",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI137.Mptrans25 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D28",
+    "instance_name": "AND2__XI83_XI137.Mptrans24",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI137.Mptrans24 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D41",
+    "instance_name": "AND2__XI83_XI137.Mptrans23",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI137.Mptrans23 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D103",
+    "instance_name": "AND2__XI83_XI136.Mptrans25",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI136.Mptrans25 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D116",
+    "instance_name": "AND2__XI83_XI136.Mptrans24",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI136.Mptrans24 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D129",
+    "instance_name": "AND2__XI83_XI136.Mptrans23",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI136.Mptrans23 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D217",
+    "instance_name": "INV1__XI83_XI72_XI47.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI47.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D253",
+    "instance_name": "INV1__XI83_XI72_XI48.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI48.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D289",
+    "instance_name": "INV1__XI83_XI72_XI35.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI35.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D325",
+    "instance_name": "INV1__XI83_XI72_XI34.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI34.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D361",
+    "instance_name": "INV1__XI83_XI72_XI49.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI49.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D397",
+    "instance_name": "INV_weak__XI83_XI72_XI31.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI31.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D433",
+    "instance_name": "INV_weak__XI83_XI72_XI30.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI30.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D469",
+    "instance_name": "INV_weak__XI83_XI72_XI33.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI33.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D505",
+    "instance_name": "INV_weak__XI83_XI72_XI27.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI72.XI27.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D567",
+    "instance_name": "INV1__XI83_XI73_XI47.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI47.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D603",
+    "instance_name": "INV1__XI83_XI73_XI48.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI48.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D639",
+    "instance_name": "INV1__XI83_XI73_XI35.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI35.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D675",
+    "instance_name": "INV1__XI83_XI73_XI34.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI34.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D711",
+    "instance_name": "INV1__XI83_XI73_XI49.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI49.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D747",
+    "instance_name": "INV_weak__XI83_XI73_XI31.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI31.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D783",
+    "instance_name": "INV_weak__XI83_XI73_XI30.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI30.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D819",
+    "instance_name": "INV_weak__XI83_XI73_XI33.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI33.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D855",
+    "instance_name": "INV_weak__XI83_XI73_XI27.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI73.XI27.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D881",
+    "instance_name": "sub_diode__XI83_XI74_XI5_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI74.XI5.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D891",
+    "instance_name": "INV1__XI83_XI74_XI5.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI74.XI5.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D904",
+    "instance_name": "INV1__XI83_XI74_XI5.Mntrans11",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI74.XI5.Mntrans11 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D917",
+    "instance_name": "cell_comp__XI83_XI74.M22",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI74.M22 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D930",
+    "instance_name": "cell_comp__XI83_XI74.M13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI74.M13 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D943",
+    "instance_name": "cell_comp__XI83_XI74.M12",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI74.M12 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D956",
+    "instance_name": "cell_comp__XI83_XI74.M21",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI74.M21 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D969",
+    "instance_name": "cell_comp__XI83_XI74.M20",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI74.M20 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D982",
+    "instance_name": "cell_comp__XI83_XI74.M19",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI74.M19 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1029",
+    "instance_name": "cell_comp__XI83_XI74.M18",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI74.M18 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1042",
+    "instance_name": "cell_comp__XI83_XI74.M17",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI74.M17 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1055",
+    "instance_name": "cell_comp__XI83_XI74.M6",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI74.M6 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1068",
+    "instance_name": "cell_comp__XI83_XI74.M2",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI74.M2 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1081",
+    "instance_name": "cell_comp__XI83_XI74.M9",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI74.M9 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1098",
+    "instance_name": "cell_comp__XI83_XI74.M10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI74.M10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1120",
+    "instance_name": "sub_diode__XI83_XI75_XI5_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI75.XI5.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1130",
+    "instance_name": "INV1__XI83_XI75_XI5.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI75.XI5.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1143",
+    "instance_name": "INV1__XI83_XI75_XI5.Mntrans11",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI75.XI5.Mntrans11 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1156",
+    "instance_name": "cell_comp__XI83_XI75.M22",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI75.M22 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1169",
+    "instance_name": "cell_comp__XI83_XI75.M13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI75.M13 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1182",
+    "instance_name": "cell_comp__XI83_XI75.M12",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI75.M12 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1195",
+    "instance_name": "cell_comp__XI83_XI75.M21",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI75.M21 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1208",
+    "instance_name": "cell_comp__XI83_XI75.M20",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI75.M20 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1221",
+    "instance_name": "cell_comp__XI83_XI75.M19",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI75.M19 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1268",
+    "instance_name": "cell_comp__XI83_XI75.M18",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI75.M18 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1281",
+    "instance_name": "cell_comp__XI83_XI75.M17",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI75.M17 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1294",
+    "instance_name": "cell_comp__XI83_XI75.M6",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI75.M6 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1307",
+    "instance_name": "cell_comp__XI83_XI75.M2",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI75.M2 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1320",
+    "instance_name": "cell_comp__XI83_XI75.M9",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI75.M9 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1337",
+    "instance_name": "cell_comp__XI83_XI75.M10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI75.M10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1421",
+    "instance_name": "OR2__XI83_XI62.Mptrans23",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI62.Mptrans23 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1434",
+    "instance_name": "OR2__XI83_XI62.Mptrans22",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI62.Mptrans22 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1509",
+    "instance_name": "OR2__XI83_XI5.Mptrans23",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI5.Mptrans23 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1522",
+    "instance_name": "OR2__XI83_XI5.Mptrans22",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI5.Mptrans22 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1545",
+    "instance_name": "BUF2__XI83_XI41.Mptrans15",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI41.Mptrans15 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1558",
+    "instance_name": "BUF2__XI83_XI41.Mptrans14",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI41.Mptrans14 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1607",
+    "instance_name": "INV1__XI83_XI64.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI64.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1643",
+    "instance_name": "INV1__XI83_XI65.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI65.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1679",
+    "instance_name": "INV1__XI83_XI6.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI6.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1715",
+    "instance_name": "NAND2__XI83_XI63.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI63.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1728",
+    "instance_name": "NAND2__XI83_XI63.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI63.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1871",
+    "instance_name": "cell_sc_filter__XI83_XI8.M0",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI8.M0 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1897",
+    "instance_name": "cell_sc_filter__XI83_XI8.M4",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI8.M4 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1930",
+    "instance_name": "INV2__XI83_XI40.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI40.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D1966",
+    "instance_name": "INV1__XI83_XI9_XI64.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI9.XI64.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2002",
+    "instance_name": "cell_source_follower__XI83_XI9.M9",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI9.M9 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2015",
+    "instance_name": "cell_source_follower__XI83_XI9.M3",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI9.M3 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2041",
+    "instance_name": "cell_source_follower__XI83_XI9.M0",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI9.M0 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2058",
+    "instance_name": "cell_source_follower__XI83_XI9.M7",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI9.M7 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2098",
+    "instance_name": "NAND2__XI83_XI32_XI8.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI8.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2111",
+    "instance_name": "NAND2__XI83_XI32_XI8.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI8.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2160",
+    "instance_name": "NAND2__XI83_XI32_XI7.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI7.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2173",
+    "instance_name": "NAND2__XI83_XI32_XI7.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI7.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2222",
+    "instance_name": "NAND2__XI83_XI32_XI6.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI6.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2235",
+    "instance_name": "NAND2__XI83_XI32_XI6.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI6.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2284",
+    "instance_name": "NAND2__XI83_XI32_XI5.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI5.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2297",
+    "instance_name": "NAND2__XI83_XI32_XI5.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI5.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2346",
+    "instance_name": "NAND2__XI83_XI32_XI4.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI4.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2359",
+    "instance_name": "NAND2__XI83_XI32_XI4.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI4.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2408",
+    "instance_name": "NAND2__XI83_XI32_XI3.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI3.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2421",
+    "instance_name": "NAND2__XI83_XI32_XI3.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI3.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2470",
+    "instance_name": "NAND2__XI83_XI32_XI2.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI2.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2483",
+    "instance_name": "NAND2__XI83_XI32_XI2.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI2.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2532",
+    "instance_name": "NAND2__XI83_XI32_XI1.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI1.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2545",
+    "instance_name": "NAND2__XI83_XI32_XI1.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI1.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2594",
+    "instance_name": "NAND2__XI83_XI32_XI105.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI105.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2607",
+    "instance_name": "NAND2__XI83_XI32_XI105.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI32.XI105.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2656",
+    "instance_name": "NAND2__XI83_XI68_XI8.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI8.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2669",
+    "instance_name": "NAND2__XI83_XI68_XI8.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI8.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2718",
+    "instance_name": "NAND2__XI83_XI68_XI7.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI7.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2731",
+    "instance_name": "NAND2__XI83_XI68_XI7.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI7.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2780",
+    "instance_name": "NAND2__XI83_XI68_XI6.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI6.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2793",
+    "instance_name": "NAND2__XI83_XI68_XI6.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI6.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2842",
+    "instance_name": "NAND2__XI83_XI68_XI5.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI5.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2855",
+    "instance_name": "NAND2__XI83_XI68_XI5.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI5.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2904",
+    "instance_name": "NAND2__XI83_XI68_XI4.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI4.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2917",
+    "instance_name": "NAND2__XI83_XI68_XI4.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI4.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2966",
+    "instance_name": "NAND2__XI83_XI68_XI3.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI3.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D2979",
+    "instance_name": "NAND2__XI83_XI68_XI3.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI3.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3028",
+    "instance_name": "NAND2__XI83_XI68_XI2.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI2.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3041",
+    "instance_name": "NAND2__XI83_XI68_XI2.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI2.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3090",
+    "instance_name": "NAND2__XI83_XI68_XI1.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI1.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3103",
+    "instance_name": "NAND2__XI83_XI68_XI1.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI1.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3152",
+    "instance_name": "NAND2__XI83_XI68_XI105.Mptrans38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI105.Mptrans38 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3165",
+    "instance_name": "NAND2__XI83_XI68_XI105.Mptrans37",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI68.XI105.Mptrans37 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3412",
+    "instance_name": "sub_diode__XI83_XI7_XI118_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI118.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3422",
+    "instance_name": "DEL1__XI83_XI7_XI118.Mptrans15",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI118.Mptrans15 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3432",
+    "instance_name": "DEL1__XI83_XI7_XI118.MP0",
+    "defect_type": "short",
+    "terminals": [
+      "D",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI118.MP0 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3452",
+    "instance_name": "DEL1__XI83_XI7_XI118.MP10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI118.MP10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3465",
+    "instance_name": "DEL1__XI83_XI7_XI118.Mntrans13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI118.Mntrans13 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3475",
+    "instance_name": "DEL1__XI83_XI7_XI118.MN0",
+    "defect_type": "short",
+    "terminals": [
+      "D",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI118.MN0 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3495",
+    "instance_name": "DEL1__XI83_XI7_XI118.MN10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI118.MN10 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3508",
+    "instance_name": "sub_diode__XI83_XI7_XI119_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI119.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3518",
+    "instance_name": "DEL1__XI83_XI7_XI119.Mptrans15",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI119.Mptrans15 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3528",
+    "instance_name": "DEL1__XI83_XI7_XI119.MP0",
+    "defect_type": "short",
+    "terminals": [
+      "D",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI119.MP0 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3548",
+    "instance_name": "DEL1__XI83_XI7_XI119.MP10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI119.MP10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3561",
+    "instance_name": "DEL1__XI83_XI7_XI119.Mntrans13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI119.Mntrans13 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3571",
+    "instance_name": "DEL1__XI83_XI7_XI119.MN0",
+    "defect_type": "short",
+    "terminals": [
+      "D",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI119.MN0 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3591",
+    "instance_name": "DEL1__XI83_XI7_XI119.MN10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI119.MN10 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3604",
+    "instance_name": "sub_diode__XI83_XI7_XI136_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI136.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3614",
+    "instance_name": "AND2__XI83_XI7_XI136.Mptrans25",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI136.Mptrans25 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3627",
+    "instance_name": "AND2__XI83_XI7_XI136.Mptrans24",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI136.Mptrans24 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3640",
+    "instance_name": "AND2__XI83_XI7_XI136.Mptrans23",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI136.Mptrans23 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3653",
+    "instance_name": "AND2__XI83_XI7_XI136.Mntrans22",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI136.Mntrans22 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3679",
+    "instance_name": "AND2__XI83_XI7_XI136.Mntrans20",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI136.Mntrans20 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3692",
+    "instance_name": "sub_diode__XI83_XI7_XI137_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI137.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3702",
+    "instance_name": "AND2__XI83_XI7_XI137.Mptrans25",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI137.Mptrans25 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3715",
+    "instance_name": "AND2__XI83_XI7_XI137.Mptrans24",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI137.Mptrans24 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3728",
+    "instance_name": "AND2__XI83_XI7_XI137.Mptrans23",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI137.Mptrans23 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3741",
+    "instance_name": "AND2__XI83_XI7_XI137.Mntrans22",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI137.Mntrans22 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3767",
+    "instance_name": "AND2__XI83_XI7_XI137.Mntrans20",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI137.Mntrans20 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3790",
+    "instance_name": "INV1__XI83_XI7_XI143.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI143.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3816",
+    "instance_name": "sub_diode__XI83_XI7_XI92_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI92.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3826",
+    "instance_name": "INV2__XI83_XI7_XI92.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI92.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3839",
+    "instance_name": "INV2__XI83_XI7_XI92.Mntrans11",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI92.Mntrans11 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3852",
+    "instance_name": "sub_diode__XI83_XI7_XI106_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI106.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3862",
+    "instance_name": "NOR2__XI83_XI7_XI106.Mntrans19",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI106.Mntrans19 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3875",
+    "instance_name": "NOR2__XI83_XI7_XI106.Mntrans18",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI106.Mntrans18 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3901",
+    "instance_name": "NOR2__XI83_XI7_XI106.Mptrans16",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI106.Mptrans16 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3914",
+    "instance_name": "sub_diode__XI83_XI7_XI107_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI107.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3924",
+    "instance_name": "NOR2__XI83_XI7_XI107.Mntrans19",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI107.Mntrans19 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3937",
+    "instance_name": "NOR2__XI83_XI7_XI107.Mntrans18",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI107.Mntrans18 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3963",
+    "instance_name": "NOR2__XI83_XI7_XI107.Mptrans16",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI107.Mptrans16 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3976",
+    "instance_name": "sub_diode__XI83_XI7_XI94_XINSTANCE1.Q1",
+    "defect_type": "short",
+    "terminals": [
+      "E",
+      "S"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes PLUS and inh_bulk_n of XI83.XI7.XI94.XINSTANCE1.Q1 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3986",
+    "instance_name": "BUF2__XI83_XI7_XI94.Mptrans15",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI94.Mptrans15 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D3999",
+    "instance_name": "BUF2__XI83_XI7_XI94.Mptrans14",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI94.Mptrans14 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4012",
+    "instance_name": "BUF2__XI83_XI7_XI94.Mntrans13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI94.Mntrans13 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4025",
+    "instance_name": "BUF2__XI83_XI7_XI94.Mntrans12",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_n and inh_lSup of XI83.XI7.XI94.Mntrans12 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4074",
+    "instance_name": "INV1__XI83_XI7_XI72_XI47.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI47.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4110",
+    "instance_name": "INV1__XI83_XI7_XI72_XI48.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI48.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4146",
+    "instance_name": "INV1__XI83_XI7_XI72_XI35.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI35.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4182",
+    "instance_name": "INV1__XI83_XI7_XI72_XI34.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI34.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4218",
+    "instance_name": "INV1__XI83_XI7_XI72_XI49.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI49.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4254",
+    "instance_name": "INV_weak__XI83_XI7_XI72_XI31.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI31.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4290",
+    "instance_name": "INV_weak__XI83_XI7_XI72_XI30.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI30.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4326",
+    "instance_name": "INV_weak__XI83_XI7_XI72_XI33.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI33.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4362",
+    "instance_name": "INV_weak__XI83_XI7_XI72_XI27.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI72.XI27.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4424",
+    "instance_name": "INV1__XI83_XI7_XI147_XI47.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI47.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4460",
+    "instance_name": "INV1__XI83_XI7_XI147_XI48.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI48.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4496",
+    "instance_name": "INV1__XI83_XI7_XI147_XI35.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI35.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4532",
+    "instance_name": "INV1__XI83_XI7_XI147_XI34.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI34.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4568",
+    "instance_name": "INV1__XI83_XI7_XI147_XI49.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI49.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4604",
+    "instance_name": "INV_weak__XI83_XI7_XI147_XI31.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI31.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4640",
+    "instance_name": "INV_weak__XI83_XI7_XI147_XI30.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI30.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4676",
+    "instance_name": "INV_weak__XI83_XI7_XI147_XI33.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI33.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4712",
+    "instance_name": "INV_weak__XI83_XI7_XI147_XI27.Mptrans10",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulk_p and inh_hSup of XI83.XI7.XI147.XI27.Mptrans10 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4751",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M16",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M16 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4764",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M14",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M14 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4777",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M13 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4790",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M12",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M12 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4803",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M3",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M3 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4816",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M1",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M1 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4829",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M11",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkpanalog and inh_hsupanalog of XI83.XI7.M11 resolve to the DUT ports XI83.inh_bulkpanalog and XI83.inh_hsupanalog; the test bench connects both ports of the DUT instance XI83 to VDDa_pulsed, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4846",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M47",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M47 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4859",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M46",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M46 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4872",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.MN13",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.MN13 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4885",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M45",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M45 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4898",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M33",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M33 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4911",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M44",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M44 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4950",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M43",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M43 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D4980",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M38",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M38 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D5023",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M49",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M49 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D5036",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M50",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M50 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D5070",
+    "instance_name": "cell_chopped_opamp__XI83_XI7.M48",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.XI7.M48 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  },
+  {
+    "defect_id": "D5123",
+    "instance_name": "cell_ldo.M35",
+    "defect_type": "short",
+    "terminals": [
+      "S",
+      "B"
+    ],
+    "category": "structurally_undetectable",
+    "reason_code": "SHORT_SAME_VOLTAGE_NODES",
+    "technical_reason": "Terminal nodes inh_bulkn and inh_lSup of XI83.M35 resolve to the DUT ports XI83.inh_bulkn and XI83.inh_lSup; the test bench connects them to VSS! and VSSb!, which R0 (1 mOhm) of the supplies block ties together, so the two nodes cannot have different voltages and the 100 Ohm short cannot change any voltage or current at the ports.",
+    "suggested_remediation": "None with this test bench; a pin-to-pin leakage test would require separate rail and well pins.",
+    "source": "engineer"
+  }
+]

@@ -472,6 +472,15 @@
    "upper": 0.007
   }
  },
+ "test_description": "Transient through the 39 states of the benchmark stimulus (steps of supply, reference, load and enable). 93 measurements replace the checks of the Verilog-A module ldo_stim of the benchmark, at its 27 check instants and with the same limits: output within 5 mV of its target, within 7 mV of the previous check once settled, below 10 mV when disabled, and the outputs of the over- and under-voltage monitor.",
+ "simulator_accuracy": "Default tolerances of ngspice (reltol 1e-3). First pass: trapezoidal integration and 1 TOhm from every node to ground (rshunt); second pass: Gear integration and 100 TOhm (see the second pass). The benchmark does not state the simulator settings of its design verification, so the two accuracies cannot be compared.",
+ "unused_circuitry": [],
+ "known_limitations": [
+  "One process corner (typical), without mismatch.",
+  "The benchmark gives no PDK corners: the parametric defects use the corners that the tool assumes (Section 4).",
+  "The 76 substrate bipolar transistors of the logic cells have no parametric defect (Section 4).",
+  "Shorts of different elements on the same pair of nodes are simulated and weighted as separate defects."
+ ],
  "llm_triage": false,
  "include_bulk_opens": true,
  "perform_optimization": {
@@ -496,5 +505,17 @@
  "process_model": {
   "pdk_name": "adsbenchmark generic models (PTM MOSFETs, bip_nom BJTs)",
   "corner": "typical"
+ },
+ "second_pass": {
+  "entry_point": "top_second_pass.hsp",
+  "reason": "The first entry point puts 1 TOhm from every node to ground (.options rshunt=1e12), without which ngspice stops when the LDO is re-enabled. On the floating gate of the open gate defect model that shunt sets the gate voltage, so these defects are simulated with 100 TOhm. The second entry point also uses Gear integration, with which ngspice completes simulations that it abandons with the trapezoidal method: the defects left without a result by the solver or by the time-out in the first pass are simulated with it too.",
+  "defect_models": [
+   "open_gate_model"
+  ],
+  "unknown_causes": [
+   "simulator",
+   "computer"
+  ],
+  "timeout_s": 3600
  }
 }

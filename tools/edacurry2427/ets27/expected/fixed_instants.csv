@@ -1,0 +1,10 @@
+variant,short,netlist,settings,status_checker,v_idle,v_bg50,v_bg100,v_drift,v_min,v_max,v_bg60,v_bg75,v_bg90,v_bg_val,duration_s,rows
+D410_new,M82 D-B,final,trapezoidal (default),detected,-3.996951e-06,1.292319,1.505007,0.212687,1.222031,1.569896,1.437105,1.399979,1.359044,1.398599,37.9,110118
+D410_new_gear,M82 D-B,final,.options method=gear,undetected,8.384617e-06,1.400876,1.400876,5.34951e-10,1.400876,1.400876,1.400876,1.400876,1.400876,1.400876,25.7,110078
+D410_new_maxstep,M82 D-B,final,"trapezoidal, max step 5 us (.tran 1u 110ms 0 5u)",detected,-6.412589e-05,1.407866,1.387201,0.020665,1.230841,1.562094,1.408661,1.395765,1.394936,1.398813,10.0,22161
+D410_new_reltol,M82 D-B,final,.options reltol=1e-4,no result within 900 s,,,,,,,,,,,,
+D422_old,M82 D-B,13/12,trapezoidal (default),undetected,-3.996947e-06,1.399309,1.404858,0.0055491,1.385417,1.416943,1.398463,1.399587,1.401004,1.401082,23.1,110119
+D422_old_reltol,M82 D-B,13/12,.options reltol=1e-4,no result within 900 s,,,,,,,,,,,,
+D134_new,M45 D-G,final,trapezoidal (default),detected,-3.921888e-06,1.385019,1.404274,0.0192551,1.159727,1.623215,1.399279,1.415529,1.394582,1.400086,30.8,110164
+D134_new_reltol,M45 D-G,final,.options reltol=1e-4,no result within 900 s,,,,,,,,,,,,
+D150_old,M45 D-G,13/12,trapezoidal (default),undetected,-3.921884e-06,1.400899,1.402249,0.00135013,1.161343,1.621834,1.396878,1.367333,1.409902,1.400034,29.3,110171

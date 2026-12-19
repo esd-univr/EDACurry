@@ -2,6 +2,8 @@
 # Defines a Python wrapper for ngspice C functions and manage defect simulation
 
 import os
+import re
+import time
 import ctypes
 from pathlib import Path
 import threading
@@ -21,6 +23,13 @@ ControlledExitCallback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_b
 
 class SimulatorEngine:
 
+    # Start of the line that the watchdog appends to the partial log of a simulation it stops. The campaign director
+    # recognizes a time-out from it, so the watchdog stays the only judge of a time-out.
+    TIMEOUT_MARKER = "[SIMULATOR ERROR]"
+
+    # ngspice compatibility mode for each DUT dialect
+    _NGBEHAVIOR = {"eldo": "hsa", "hspice": "hsa", "pspice": "ltpsa", "ltspice": "ltpsa", "kicad": "ki"}
+
     _ngspice = None                                     # Shared dynamic library
     _out_log = []                                       # Output buffer to save simulation results
     _tmp_log_file = None
@@ -31,6 +40,16 @@ class SimulatorEngine:
     def __init__(self, lib_path : Path | str, tmp_log_file : Path | str, timeout):
         print("\n[SimulatorEngine] Simulator initialization...")
         self._tmp_log_file = tmp_log_file
+        # One buffer per engine: a list defined on the class would be shared by every engine of the process
+        self._out_log = []
+        # True once ngspice has asked for a controlled exit: its state is then unreliable and the process that hosts
+        # it should not run other simulations
+        self.fatal_exit = False
+        # Wall-clock duration of the last simulation, in seconds (circuit loading included)
+        self.last_duration = None
+        # The watchdog and the end of the simulation exclude each other: a simulation either completes or times out
+        self._watchdog_lock = threading.Lock()
+        self._simulation_finished = False
         try:
             self._ngspice = ctypes.CDLL(str(lib_path))
         except OSError as e:
@@ -100,16 +119,63 @@ class SimulatorEngine:
 
     def _exit_handler(self, status, immediate, quit_req, exit_code, user_data) -> int:
         # Capture ngspice crashes and forced exits
+        self.fatal_exit = True
         self._out_log.append(f"FATAL ERROR: ngspice encountered an error and exited with code {exit_code}")
         return 0
 
 
+    # Commands that the tool sends to ngspice for every simulation, as (when, command) with when = "before_load" or
+    # "after_load". They are part of what determines a simulation result, so the campaign signature includes them.
+    @classmethod
+    def tool_commands(cls, dialect : str) -> list:
+        # One OpenMP thread per simulator instance: parallelism comes from the worker pool.
+        # ngspice defaults to num_threads=2 (spinit) and ignores OMP_NUM_THREADS; oversubscription
+        # makes OpenMP spin-waits slow down concurrent simulations by more than an order of magnitude.
+        commands = [("before_load", "set num_threads=1")]
+        # Compatibility mode according to the DUT dialect. ngspice reads it while it parses the circuit, so it is
+        # sent before the circuit is loaded: sent afterwards, it had no effect on the first simulation of a process
+        # (the golden one) and only took effect from the second simulation on.
+        behavior = cls._NGBEHAVIOR.get(str(dialect).lower())
+        if behavior:
+            commands.append(("before_load", f"set ngbehavior={behavior}"))
+        # Transient limit: single point iteration
+        commands.append(("after_load", "option itl4=20"))
+        return commands
+
+
+    # Send a command and return the lines that ngspice prints in answer to it
+    def query(self, command : str) -> list:
+        start = len(self._out_log)
+        self._ngspice.ngSpice_Command(command.encode("utf-8"))
+        return list(self._out_log[start:])
+
+
+    # Version of the loaded ngspice library (e.g. "ngspice-42"), or None if it cannot be read
+    def get_version(self) -> str | None:
+        for line in self.query("version -s"):
+            match = re.search(r"ngspice-[\w.+-]+", line)
+            if match:
+                return match.group(0)
+        return None
+
+
+    # Lines printed by ngspice since the start of the last simulation
+    def get_log(self) -> str:
+        return "\n".join(list(self._out_log))
+
+
     # Function to be called after timeout
     def on_timeout(self):
+        # The lock is never released on this path: a simulation that ends while the partial log is being written
+        # cannot return a result for a run that is being stopped as a time-out
+        self._watchdog_lock.acquire()
+        if self._simulation_finished:
+            self._watchdog_lock.release()
+            return
         print(
             f"[SimulatorEngine::simulate] WARNING: {self._timeout_limit} seconds timeout limit exceeded. Partial simulation log file will be saved and simulation will be aborted...")
-        current_log = "\n".join(self._out_log)
-        current_log += f"\n[SIMULATOR ERROR] {self._timeout_limit} seconds timeout exceeded."
+        current_log = "\n".join(list(self._out_log))
+        current_log += f"\n{self.TIMEOUT_MARKER} {self._timeout_limit} seconds timeout exceeded."
         try:
             print(f"[SimulatorEngine::simulate] Saving simulation partial log on {self._tmp_log_file}...")
             with open(self._tmp_log_file, "w", encoding="utf8") as file:
@@ -131,6 +197,9 @@ class SimulatorEngine:
 
         # Clear output log for a new simulation
         self._out_log.clear()
+        self.fatal_exit = False
+        self.last_duration = None
+        self._simulation_finished = False
 
         # Entry point file preparation as NULL terminating strings array
         #raw_netlist = netlist.splitlines()
@@ -154,32 +223,37 @@ class SimulatorEngine:
         ctypes_array = ctypes.c_char_p * len(c_content)
         c_array = ctypes_array(*c_content)
 
-        # One OpenMP thread per simulator instance: parallelism comes from the worker pool.
-        # ngspice defaults to num_threads=2 (spinit) and ignores OMP_NUM_THREADS; oversubscription
-        # makes OpenMP spin-waits slow down concurrent simulations by more than an order of magnitude.
-        self._ngspice.ngSpice_Command(b"set num_threads=1")
+        commands = self.tool_commands(dialect)
 
-        # Loading the circuit in memory
-        self._ngspice.ngSpice_Circ(c_array)
-
-        # Watchdog timer
+        # Watchdog timer. It is the only judge of a time-out and measures the real duration of this simulation: it
+        # starts here, before the circuit is loaded, so that a circuit that cannot be loaded in time is stopped too.
+        started = time.monotonic()
         timer = threading.Timer(self._timeout_limit, self.on_timeout)
+        timer.daemon = True
         timer.start()
         try:
 
-            # Set compatibility mode according to DUT dialect
-            if dialect.lower() == "eldo" or dialect.lower() == "hspice":
-                self._ngspice.ngSpice_Command(b"set ngbehavior=hsa")
-            elif dialect.lower() == "pspice" or dialect.lower() == "ltspice":
-                self._ngspice.ngSpice_Command(b"set ngbehavior=ltpsa")
-            elif dialect.lower() == "kicad":
-                self._ngspice.ngSpice_Command(b"set ngbehavior=ki")
+            # Settings that ngspice reads while it loads the circuit (threads, compatibility mode)
+            for when, command in commands:
+                if when == "before_load":
+                    self._ngspice.ngSpice_Command(command.encode("utf-8"))
 
-            # Transient limit
-            self._ngspice.ngSpice_Command(b"option itl4=20") # Single point iteration
+            # Loading the circuit in memory
+            self._ngspice.ngSpice_Circ(c_array)
+
+            # Settings of the loaded circuit (transient limit)
+            for when, command in commands:
+                if when == "after_load":
+                    self._ngspice.ngSpice_Command(command.encode("utf-8"))
 
             # Run simulation
             self._ngspice.ngSpice_Command(b"run")
+
+            # From here on the simulation has a result: the watchdog, if it fires now, finds it finished. If the
+            # watchdog fired first it holds the lock until it stops the process.
+            with self._watchdog_lock:
+                self._simulation_finished = True
+            self.last_duration = time.monotonic() - started
 
             # Cleaning memory to prevet leaks during the next simulation
             self._ngspice.ngSpice_Command(b"destroy all")

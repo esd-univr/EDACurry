@@ -10,7 +10,7 @@
 from abc import ABC, abstractmethod
 from typing import Optional
 import math
-from .utility import DefectRecord, DefectType
+from .utility import DefectRecord, DefectType, ParamValueAnalyzer, apply_merge_plan, positional_value
 
 import sys
 from pathlib import Path
@@ -31,6 +31,12 @@ class DefectModel(ABC):
     _collapsed : Optional[int]            # defect record's attribute
     _merged : Optional[int]               # defect record's attribute
     _0_w_j : Optional[str]                # defect record's attribute
+    _merge_plan : Optional[dict] = None   # merges of parallel elements to repeat on the netlist before the injection
+    _details : dict = {}                  # further Defect Universe Details of the defect (see get_info)
+
+    # Keys of the Defect Universe Details that every model reports in get_info(), besides its defect record:
+    # what the defect is applied to (Rule 3.1g(4)) and what a collapsed or a 1-of-M defect stands for (Rule 3.5a)
+    detail_keys = ("terminals", "terminal_index", "open_scope", "collapsed_from", "note", "instance_path")
 
 
     def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j):
@@ -67,6 +73,133 @@ class DefectModel(ABC):
         pass
 
 
+    # Merges of parallel elements that the tool made before building the defect universe (Optimizer.optimize_merge):
+    # they are repeated on the netlist before the defect is injected, so that the defect is applied to the circuit that
+    # the universe describes. Otherwise a defect of a merged element would reach one of its parallel instances only.
+    def set_merge_plan(self, merge_plan : Optional[dict]):
+        self._merge_plan = merge_plan or None
+
+
+    # Circuit to inject the defect into: the netlist, with the parallel elements merged as in the defect universe
+    def _load_circuit(self, circuit_path : Path | str) -> edacurry.Circuit:
+        circuit = edacurry.parse_eldo(circuit_path)
+        if self._merge_plan:
+            apply_merge_plan(circuit, self._merge_plan)
+        return circuit
+
+
+    # Further details of the defect, from its entry in the Defect Universe Details
+    def _set_details(self, details : dict):
+        self._details = {key: details[key] for key in self.detail_keys if details.get(key) is not None}
+
+    def _with_details(self, info : dict) -> dict:
+        info.update(self._details)
+        return info
+
+
+    # Subcircuit and element that the defect is applied to. The defect instance is <subcircuit>.<element>.
+    def _find_target(self, circuit : edacurry.Circuit, who : str, check_model : bool = True):
+        subckt_name, _, component_name = self._defect_instance.partition(".")
+        # The subcircuit of the defect model must not be in the netlist yet: a second definition would replace it
+        if check_model and edacurry.find_subckt(circuit, self._name) is not None:
+            raise ValueError(f"[{who}::inject] AST contamination detected @{self._defect_id}: the netlist already defines {self._name}. Aborted\n")
+        scope = edacurry.find_subckt(circuit, subckt_name)
+        if scope is None:
+            raise Exception(f"[{who}::inject] Unable to define the proper injection scope @{self._defect_id}\n")
+        component = edacurry.find_component(scope, component_name)
+        if component is None:
+            raise ValueError(f"[{who}::inject] Unable to find component {component_name} in the AST @{self._defect_id}. Aborted\n")
+        return scope, component
+
+
+    # Name for a new node of 'scope': 'wanted', followed by underscores if the subcircuit already has a node with
+    # that name (the new node of an open must not be an existing node of the design)
+    @staticmethod
+    def _new_node_name(scope, wanted : str) -> str:
+        used = {node.name.lower() for node in scope.nodes}
+        for element in scope.content:
+            used.update(node.name.lower() for node in getattr(element, "nodes", []))
+        name = wanted
+        while name.lower() in used:
+            name += "_"
+        return name
+
+
+    # Rule 3.1a: an open disconnects one terminal. The terminal is moved to 'new_node' through its own node object;
+    # edacurry.rename_node(component, old, new) would move every terminal of the element that is on that node
+    # (e.g. drain and gate of a diode-connected MOSFET). Without a terminal index (a record that does not carry it),
+    # the first terminal on 'node' is moved.
+    def _move_terminal(self, component, terminal_index, node : str, new_node : str, who : str):
+        nodes = component.nodes
+        if terminal_index is None:
+            terminal_index = next((i for i in range(len(nodes)) if nodes[i].name == node), None)
+        if terminal_index is None or terminal_index >= len(nodes) or nodes[terminal_index].name != node:
+            raise ValueError(f"[{who}::inject] Terminal {terminal_index} of {component.name} is not on node {node} @{self._defect_id}. Aborted\n")
+        nodes[terminal_index].name = new_node
+
+
+    # Parameter M of an element (None if it has none) and its value
+    @staticmethod
+    def _multiplier_of(component):
+        for parameter in component.parameters:
+            if isinstance(parameter.left, edacurry.Identifier) and parameter.left.name.lower() == "m":
+                return parameter, ParamValueAnalyzer.get_param_info(parameter.right)
+        return None, None
+
+
+    # Copy of a parameter value of the kinds found on instance lines (a number, or a text such as 400n or a name)
+    @staticmethod
+    def _copy_value(value):
+        if value is None:
+            return None
+        if type(value) is edacurry.Identifier:
+            return edacurry.Identifier(value.name)
+        if type(value) is edacurry.Double:
+            return edacurry.Double(value.value, value.unit)
+        raise TypeError(type(value).__name__)
+
+
+    # Copy of an element, not yet in a circuit: same master, nodes and parameters. The bindings cannot copy an object.
+    # The copy is built value by value, so that it is written exactly like the element; an element with a parameter of
+    # another kind (e.g. an expression) is read back from the text of its instance line.
+    def _copy_component(self, component):
+        try:
+            copy = edacurry.Component(component.name, component.master)
+            copy.device_type = component.device_type
+            for node in component.nodes:
+                copy.nodes.append(edacurry.Node(node.name))
+            for parameter in component.parameters:
+                copy.parameters.append(edacurry.Parameter(self._copy_value(parameter.left), self._copy_value(parameter.right),
+                                                          parameter.type, parameter.hide_name))
+            return copy
+        except TypeError:
+            parsed = edacurry.parse_eldo_string(edacurry.write_eldo(component))
+            copies = [c for c in parsed.content if isinstance(c, edacurry.Component)]
+            if len(copies) != 1 or len(copies[0].nodes) != len(component.nodes):
+                raise ValueError(f"Unable to copy {component.name}")
+            parsed.content.remove(copies[0])
+            return copies[0]
+
+
+    # Open in one of the M parallel devices of an instance (Rule 3.1a, Recommendation 3.1u, Permission 3.2s): the
+    # instance keeps M-1 devices and a copy with M=1, on the same nodes and with the same parameters, takes the open,
+    # as in the merged-resistor example of subclause 3.1. Returns the copy.
+    def _split_one_device(self, scope, component, who : str):
+        m_parameter, m_value = self._multiplier_of(component)
+        if m_parameter is None or not isinstance(m_value, (int, float)) or m_value != int(m_value) or m_value < 2:
+            raise ValueError(f"[{who}::inject] {component.name} has no integer multiplier M >= 2 to take one device from @{self._defect_id}. Aborted\n")
+        copy = self._copy_component(component)
+        name = f"{component.name}_1ofM"
+        while edacurry.find_component(scope, name) is not None:
+            name += "_"
+        copy.name = name
+        copy_m, _ = self._multiplier_of(copy)
+        copy_m.right = edacurry.Double(1)
+        m_parameter.right = edacurry.Double(int(m_value) - 1)
+        scope.content.append(copy)
+        return copy
+
+
 
 class OpenModel(DefectModel):
     _r_open : float = 1e9                 # default value is 1 GΩ
@@ -74,13 +207,18 @@ class OpenModel(DefectModel):
 
     _n1 : str                             # Node 1
     _n2: str                              # Node 2
+    _terminal_index : Optional[int] = None     # position of the opened terminal among the nodes of the element
+    _open_scope : Optional[str] = None         # "terminal", "one_of_m" or "instance" (see DefectEngine)
 
 
-    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, n1, n2):
+    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, n1, n2, **details):
         try:
             super().__init__(defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j)
             self._n1 = n1
             self._n2 = n2
+            self._terminal_index = details.get("terminal_index")
+            self._open_scope = details.get("open_scope")
+            self._set_details(details)
             self._record = DefectRecord(defect_id, component_category, DefectType.OPEN, defect_instance, [n1, n2], name, multiplier, weight, collapsed, merged, z_w_j)
         except (Exception) as e:
             print(f"[OpenDefectModel] Initialization error [{defect_id} @{defect_instance} - {name}]: {e}\n")
@@ -118,36 +256,19 @@ class OpenModel(DefectModel):
 
     def inject(self, circuit_path : Path | str) -> edacurry.Circuit:
 
-        circuit = edacurry.parse_eldo(circuit_path)
+        circuit = self._load_circuit(circuit_path)
 
-        instance_elements = self._defect_instance.split(".")
+        # Find the subckt containing the component, and the component
+        target_scope, component = self._find_target(circuit, "OpenModel")
 
-        # If the model is already present in the circuit, the AST is contaminated and the operation must be aborted
-        component_name = instance_elements[-1]
-        instance_elements.remove(component_name)
-        om_subckt = edacurry.find_subckt(circuit, component_name)
-        if om_subckt is not None:
-            raise ValueError(f"[OpenDefectModel::inject] AST contamination detected @{self._defect_id}. Aborted\n")
-
-        # Find subckt containing the component (if present)
-        subckt_name = instance_elements[-1]
-        target_subckt = None
-        if subckt_name is not None:
-            target_subckt = edacurry.find_subckt(circuit, subckt_name)
-
-        # Find component (Can be found in the circuit or in a subckt)
-        component = None
-        if target_subckt is None:
-            component = edacurry.find_component(circuit, component_name)
-        else:
-            component = edacurry.find_component(target_subckt, component_name)
-        if component is None:
-            raise ValueError(f"[OpenModel::inject] Unable to find component {component_name} in the AST @{self._defect_id}. Aborted\n")
-
-        # The defect, realised as a subckt, must be injected between the nodes of the component, so n2 in the original component must be replaced by a new node
-        new_node = f"{self._n2}_open"
+        # The defect, realised as a subckt, must be injected between the terminal of the component and its node, so the
+        # terminal must be moved to a new node. An open in one of the M parallel devices of the instance is injected in
+        # a copy of the instance with one device.
         try:
-            edacurry.rename_node(component, self._n2, new_node)
+            if self._open_scope == "one_of_m":
+                component = self._split_one_device(target_scope, component, "OpenModel")
+            new_node = self._new_node_name(target_scope, f"{self._n2}_open")
+            self._move_terminal(component, self._terminal_index, self._n2, new_node, "OpenModel")
         except (Exception) as e:
             raise Exception(f"[OpenModel::inject] Unable to perform injection @{self._defect_id}: {e}. Aborted\n")
 
@@ -166,12 +287,7 @@ class OpenModel(DefectModel):
         instance.nodes.append(edacurry.Node(new_node))
         instance.nodes.append(edacurry.Node(self._n2))
 
-        # Insert instance in the correct scope
-        target_scope = edacurry.find_subckt(circuit, subckt_name)
-        if target_scope is None:
-            raise Exception(f"[OpenDefectModel::inject] Unable to define the proper injection scope\n")
-
-        # Append defect instance
+        # Append defect instance in the scope of the component
         target_scope.content.append(instance)
 
         print(f"[OpenModel::inject] Injection succeeded @{self._defect_id}")
@@ -184,7 +300,7 @@ class OpenModel(DefectModel):
             "r" : self._r_open,
             "defect_record" : record_dict
         }
-        return info_dict
+        return self._with_details(info_dict)
 
 
 
@@ -196,11 +312,12 @@ class ShortModel(DefectModel):
     _n1 : str                               # Node 1
     _n2 : str                               # Node 2
 
-    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, n1, n2):
+    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, n1, n2, **details):
         try:
             super().__init__(defect_id, component_category, defect_instance, "short_model", multiplier, weight, collapsed, merged, z_w_j)
             self._n1 = n1
             self._n2 = n2
+            self._set_details(details)
             self._record = DefectRecord(defect_id, component_category, DefectType.SHORT, defect_instance, [n1, n2], name, multiplier, weight, collapsed, merged, z_w_j)
         except (Exception) as e:
             print(f"[ShortModel] Initialization error [{defect_id} @{defect_instance} - {name}]: {e}\n")
@@ -235,33 +352,10 @@ class ShortModel(DefectModel):
 
     def inject(self, circuit_path : Path | str) -> edacurry.Circuit:
 
-        circuit = edacurry.parse_eldo(circuit_path)
+        circuit = self._load_circuit(circuit_path)
 
-        instance_elements = self._defect_instance.split(".")
-
-        # If the model is already present in the circuit, the AST is contaminated and the operation must be aborted
-        component_name = instance_elements[-1]
-        instance_elements.remove(component_name)
-        os_subckt = edacurry.find_subckt(circuit, component_name)
-        if os_subckt is not None:
-            raise ValueError(
-                f"[ShortDefectModel::inject] AST contamination detected @{self._defect_id}. Aborted\n")
-
-        # Find subckt containing the component (if present)
-        subckt_name = instance_elements[-1]
-        target_subckt = None
-        if subckt_name is not None:
-            target_subckt = edacurry.find_subckt(circuit, subckt_name)
-
-        # Find component (Can be found in the circuit or in a subckt)
-        component = None
-        if target_subckt is None:
-            component = edacurry.find_component(circuit, component_name)
-        else:
-            component = edacurry.find_component(target_subckt, component_name)
-        if component is None:
-            raise ValueError(
-                f"[ShortDefectModel::inject] Unable to find component {component_name} in the AST @{self._defect_id}. Aborted\n")
+        # Find the subckt containing the component, and the component
+        target_scope, component = self._find_target(circuit, "ShortDefectModel")
 
         # Generate and add subckt to the circuit AST
         try:
@@ -279,12 +373,7 @@ class ShortModel(DefectModel):
         instance.nodes.append(edacurry.Node(self._n1))
         instance.nodes.append(edacurry.Node(self._n2))
 
-        # Insert instance in the correct scope
-        target_scope = edacurry.find_subckt(circuit, subckt_name)
-        if target_scope is None:
-            raise Exception(f"[ShortDefectModel::inject] Unable to define the proper injection scope\n")
-
-        # Append defect instance
+        # Append defect instance in the scope of the component
         target_scope.content.append(instance)
 
         print(f"[ShortModel::inject] Injection succeeded @{self._defect_id}")
@@ -297,7 +386,7 @@ class ShortModel(DefectModel):
             "r": self._r_short,
             "defect_record": record_dict
         }
-        return info_dict
+        return self._with_details(info_dict)
 
 
 
@@ -311,6 +400,8 @@ class OpenGateModel(DefectModel):
     _g_node : str                           # Gate
     _s_node : str                           # Source
     _g_new_node : str                       # New isolated gate
+    _terminal_index : Optional[int] = None  # position of the gate among the nodes of the element
+    _open_scope : Optional[str] = None      # "terminal", "one_of_m" or "instance" (see DefectEngine)
 
     # Resistances
     _r1 : float = 5e11                      # 500 GΩ resistance between Drain and internal node
@@ -318,7 +409,7 @@ class OpenGateModel(DefectModel):
     _r3 : float = 1e12                      # 1TΩ resistance between internal node and Gate
 
 
-    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, d_node, g_node, s_node, g_new_node):
+    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, d_node, g_node, s_node, g_new_node, **details):
         try:
             super().__init__(defect_id, component_category, defect_instance, "open_gate_model", multiplier, weight, collapsed, merged, z_w_j)
             self._defect_id = defect_id
@@ -326,6 +417,9 @@ class OpenGateModel(DefectModel):
             self._g_node = g_node
             self._s_node = s_node
             self._g_new_node = g_new_node
+            self._terminal_index = details.get("terminal_index")
+            self._open_scope = details.get("open_scope")
+            self._set_details(details)
             self._record = DefectRecord(defect_id, component_category, DefectType.OPEN, defect_instance, [d_node, g_node, s_node, g_new_node], name, multiplier, weight, collapsed, merged, z_w_j)
         except (Exception) as e:
             print(f"[OpenGateModel] Initialization error [{defect_id} @{defect_instance} - {name}]: {e}\n")
@@ -396,47 +490,35 @@ class OpenGateModel(DefectModel):
             "r3" : self._r3,
             "defect_record" : record_dict
         }
-        return info_dict
+        return self._with_details(info_dict)
 
 
     def inject(self, circuit_path : Path | str) -> edacurry.Circuit:
 
-        circuit = edacurry.parse_eldo(circuit_path)
+        circuit = self._load_circuit(circuit_path)
 
         # In this case, the injection consists in adding a new isolated gate that modifies MOSFET topology.
         # The component is modified in place without the need of adding new components
-        instance_elements = self._defect_instance.split(".")
 
-        # If the model is already present in the circuit, the AST is contaminated and the operation must be aborted
-        component_name = instance_elements[-1]
-        instance_elements.remove(component_name)
-        og_subckt = edacurry.find_subckt(circuit, component_name)
-        if og_subckt is not None:
-            raise ValueError(
-                f"[OpenGateModel::inject] AST contamination detected @{self._defect_id}. Aborted\n")
+        # Find the subckt containing the component, and the component
+        target_scope, component = self._find_target(circuit, "OpenGateModel")
 
-        # Find subckt containing the component (if present)
-        subckt_name = instance_elements[-1]
-        target_subckt = None
-        if subckt_name is not None:
-            target_subckt = edacurry.find_subckt(circuit, subckt_name)
-
-        # Find component (Can be found in the circuit or in a subckt)
-        component = None
-        if target_subckt is None:
-            component = edacurry.find_component(circuit, component_name)
-        else:
-            component = edacurry.find_component(target_subckt, component_name)
-        if component is None:
-            raise ValueError(f"[OpenGateModel::inject] Unable to find component {component_name} in the AST @{self._defect_id}. Aborted\n")
-
-        # Retrieve the gate node
-        gate_name = component.nodes[1].name
+        # Retrieve the gate node (second node of a MOSFET, unless the record says otherwise)
+        gate_index = 1 if self._terminal_index is None else self._terminal_index
+        gate_name = component.nodes[gate_index].name
         if gate_name != self._g_node:
-            raise ValueError(f"[OpenGateModel::inject] Mismatch between gate {gate.name} and {self._g_node} @{self._defect_id}. Aborted\n")
+            raise ValueError(f"[OpenGateModel::inject] Mismatch between gate {gate_name} and {self._g_node} @{self._defect_id}. Aborted\n")
 
-        # Gate disconnection
-        edacurry.rename_node(component, self._g_node, self._g_new_node)
+        # Gate disconnection: only the gate terminal moves to the new node (Rule 3.1a), also when another terminal of
+        # the transistor is on the gate node. A gate open in one of the M parallel devices of the instance is injected
+        # in a copy of the instance with one device, whose drain and source stay on the nodes of the instance.
+        try:
+            if self._open_scope == "one_of_m":
+                component = self._split_one_device(target_scope, component, "OpenGateModel")
+            new_gate = self._new_node_name(target_scope, self._g_new_node)
+            self._move_terminal(component, gate_index, self._g_node, new_gate, "OpenGateModel")
+        except (Exception) as e:
+            raise Exception(f"[OpenGateModel::inject] Unable to perform injection @{self._defect_id}: {e}. Aborted\n")
 
         # Generate and add subckt to the circuit AST
         try:
@@ -452,16 +534,10 @@ class OpenGateModel(DefectModel):
 
         # Connect instance to the proper nodes
         instance.nodes.append(edacurry.Node(self._d_node))
-        instance.nodes.append(edacurry.Node(self._g_new_node))
+        instance.nodes.append(edacurry.Node(new_gate))
         instance.nodes.append(edacurry.Node(self._s_node))
 
-        # Insert instance in the correct scope
-        parent_name = self._defect_instance.split(".")
-        target_scope = edacurry.find_subckt(circuit, subckt_name)
-        if target_scope is None:
-            raise Exception(f"[OpenGateModel::inject] : Unable to define the proper injection scope @{self._defect_id}\n")
-
-        # Append defect instance
+        # Append defect instance in the scope of the component
         target_scope.content.append(instance)
 
         print(f"[OpenGateModel::inject] Injection succeeded @{self._defect_id}")
@@ -477,10 +553,16 @@ class ParametricModel(DefectModel):
     _pdk_corner_value : float
     _df_pdk : float = 2.0                   # 2.0 is the IEEE-2427 recommendation
     _defective_value : float                # Calculated according to IEEE 2427 Rule 3.2d/e
+    _parameters : Optional[list] = None     # every parameter that the defect changes, with its defective value
+    _extra : dict = {}                      # corner source, principal quantity and corner label of the record
     _record : DefectRecord
 
 
-    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, parameter_name, typical_value, pdk_corner_value):
+    # 'parameters' lists every parameter that the defect changes: {"name", "typical_value", "corner_value",
+    # "defective_value"}, plus "positional": true when the parameter is the value of the element written without a
+    # name on the instance line; the defect engine computes the defective values (Rules 3.2d and 3.2e). Without it, the defect
+    # changes 'parameter_name' and the defective value is computed here from the corner, as before.
+    def __init__(self, defect_id, component_category, defect_instance, name, multiplier, weight, collapsed, merged, z_w_j, parameter_name, typical_value, pdk_corner_value, parameters=None, df_pdk=None, **details):
         try:
             if name != "MIN" and name != "MAX":
                 raise ValueError("Model name indicates the deviation direction, so it can only be 'MIN' or 'MAX'")
@@ -488,25 +570,35 @@ class ParametricModel(DefectModel):
             self._parameter_name = parameter_name
             self._typical_value = typical_value
             self._pdk_corner_value = pdk_corner_value
+            if df_pdk is not None:
+                self._df_pdk = float(df_pdk)
+            self._set_details(details)
+            self._extra = {key: details[key] for key in ("corner_source", "principal_quantity", "deviation_corner") if details.get(key) is not None}
 
-            # Calculate defective value
-            deviation = abs(typical_value - pdk_corner_value)
-            if name == "MAX":
-                if typical_value >= 0:
-                    self._defective_value = typical_value + (deviation * self._df_pdk)
-                else:
-                    self._defective_value = typical_value - (deviation * self._df_pdk)
-            elif name == "MIN":
-                val1 = None
-                if typical_value >= 0:
-                    val1 = typical_value - (deviation * self._df_pdk)
-                else:
-                    val1 = typical_value + (deviation * self._df_pdk)
-                val2 = pdk_corner_value / self._df_pdk
-                if typical_value >= 0:
-                    self._defective_value = max(val1, val2)
-                else:
-                    self._defective_value = min(val1, val2)
+            if parameters:
+                self._parameters = [dict(p) for p in parameters]
+                self._defective_value = self._parameters[0]["defective_value"]
+            else:
+                # Calculate defective value
+                deviation = abs(typical_value - pdk_corner_value)
+                if name == "MAX":
+                    if typical_value >= 0:
+                        self._defective_value = typical_value + (deviation * self._df_pdk)
+                    else:
+                        self._defective_value = typical_value - (deviation * self._df_pdk)
+                elif name == "MIN":
+                    val1 = None
+                    if typical_value >= 0:
+                        val1 = typical_value - (deviation * self._df_pdk)
+                    else:
+                        val1 = typical_value + (deviation * self._df_pdk)
+                    val2 = pdk_corner_value / self._df_pdk
+                    if typical_value >= 0:
+                        self._defective_value = max(val1, val2)
+                    else:
+                        self._defective_value = min(val1, val2)
+                self._parameters = [{"name": parameter_name, "typical_value": typical_value,
+                                     "corner_value": pdk_corner_value, "defective_value": self._defective_value}]
 
             self._record = DefectRecord(self._defect_id, component_category, DefectType.PARAMETRIC, self._defect_instance, [], self._name, self._multiplier, self._weight, self._collapsed, self._merged, self._z_w_j)
         except (Exception) as e:
@@ -523,37 +615,24 @@ class ParametricModel(DefectModel):
 
     def inject(self, circuit_path : Path | str) -> edacurry.Circuit:
 
-        circuit = edacurry.parse_eldo(circuit_path)
+        circuit = self._load_circuit(circuit_path)
 
-        elements = self._defect_instance.split(".")
+        # Find AST component and modify the parameter values in-place
+        _, component = self._find_target(circuit, "ParametricModel", check_model=False)
+        component_name = component.name
 
-        component_name = elements[-1]
-        elements.remove(component_name)
-
-        subckt_name = None
-        subckt = None
-        if elements is not None:
-            subckt_name = elements[-1]
-            subckt = edacurry.find_subckt(circuit, subckt_name)
-
-        # Find AST component and modify the parameter value in-place
-        component = None
-        if subckt is not None:
-            component = edacurry.find_component(subckt, component_name)
-        else:
-            component = edacurry.find_component(circuit, component_name)
-        if component is None:
-            raise ValueError(f"[ParametricModel::inject] Component {component_name} not found in the AST @{self._defect_id}\n")
-
-        target_param = edacurry.find_parameter(component, self._parameter_name)
-        if target_param is None:
-            raise ValueError(f"[ParametricModel::inject] Parameter {self._parameter_name} not found in the component {component_name} @{self._defect_id}\n")
-
-        # Save original value for revert
-        original_value = target_param.right
-
-        # Modify the param by injecting the defective value
-        target_param.right = edacurry.Double(self._defective_value)
+        # Modify every parameter of the defect by injecting its defective value. The element keeps its multiplier:
+        # a parametric defect changes the whole instance (all its parallel devices).
+        for parameter in self._parameters:
+            if parameter.get("positional"):
+                # The value of a resistor, capacitor or inductor written without a name ("R1 a b 10k")
+                value_name, value_index = positional_value(component)
+                target_param = component.parameters[value_index] if value_name == str(parameter["name"]).lower() else None
+            else:
+                target_param = edacurry.find_parameter(component, parameter["name"])
+            if target_param is None:
+                raise ValueError(f"[ParametricModel::inject] Parameter {parameter['name']} not found in the component {component_name} @{self._defect_id}\n")
+            target_param.right = edacurry.Double(parameter["defective_value"])
 
         print(f"[ParametricModel::inject] Injection succeeded @{self._defect_id}")
         return circuit
@@ -567,6 +646,8 @@ class ParametricModel(DefectModel):
             "pdk_corner_value" : self._pdk_corner_value,
             "df_pdk" : self._df_pdk,
             "defective_value" : self._defective_value,
+            "parameters" : self._parameters,
             "defect_record" : record_dict
         }
-        return info_dict
+        info_dict.update(self._extra)
+        return self._with_details(info_dict)

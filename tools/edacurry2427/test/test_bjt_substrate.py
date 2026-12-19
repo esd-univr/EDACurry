@@ -78,7 +78,10 @@ def test_substrate_with_multiplier_and_area():
     # Diode-connected (C = B), M=8: the C-B short has weight 0, the others weigh 8, the substrate open 0.2
     shorts = sorted(float(r["weight"]) for r in records_of(records, "Q3", "short"))
     assert shorts == [0, 8, 8, 8, 8, 8]
-    assert sorted(float(r["weight"]) for r in records_of(records, "Q3", "open")) == [0.2, 8, 8, 8]
+    # With M=8 each of collector, base and emitter has the open in one of the 8 devices (weight 8) and the open of the
+    # whole instance (weight 1, Table E.1 and Permission 3.2s); the substrate keeps its one open
+    assert sorted(float(r["weight"]) for r in records_of(records, "Q3", "open")) == [0.2, 1, 1, 1, 8, 8, 8]
+    assert sorted(r["open_scope"] for r in records_of(records, "Q3", "open")) == ["instance"] * 4 + ["one_of_m"] * 3
     # Positional area factor 8: sqrt(8) and 1/8 on collector, base and emitter; substrate short 1, substrate open 0.2
     assert close(by_nodes(records, "Q4", "short"), {("c", "b"): math.sqrt(8), ("c", "e"): math.sqrt(8),
                                                      ("c", "s"): 1, ("b", "e"): math.sqrt(8), ("b", "s"): 1,
