@@ -59,8 +59,9 @@ def records_of(records, element, kind):
     return [r for r in records if r["defect_instance"] == f"CELL.{element}" and str(r.get("defect_type")).endswith(kind)]
 
 
-def weights(records, element, kind):
-    return sorted(float(r["weight"]) for r in records_of(records, element, kind))
+def weights(records, element, kind, scope=None):
+    return sorted(float(r["weight"]) for r in records_of(records, element, kind)
+                  if scope is None or r.get("open_scope") == scope)
 
 
 def close(a, b):
@@ -94,17 +95,24 @@ def test_diode_weights_follow_the_area():
     assert close(weights(records, "D4", "short"), [3.0])                   # 9 µm², first value after the model
     assert close(weights(records, "D4", "open"), [1 / 18, 1 / 18])
     assert close(weights(records, "D5", "short"), [3 * math.sqrt(2)])      # 2 µm² ("2p"), M=3
-    assert close(weights(records, "D5", "open"), [0.75, 0.75])
+    # M parallel devices: the open in one of the M devices keeps the area weight times M; the open of the whole
+    # instance (one connection) is a second defect with the default weight 1 per terminal (Table E.1, Permission 3.2s)
+    assert close(weights(records, "D5", "open", "one_of_m"), [0.75, 0.75])
+    assert close(weights(records, "D5", "open", "instance"), [1.0, 1.0])
+    assert len(records_of(records, "D5", "open")) == 4
+    assert {r["merged"] for r in records_of(records, "D5", "open")} == {None}      # M=3 is written in the netlist
     # D2 and D6 have the same area: merged into D2 with M=2. Diodes with different areas are not merged.
     assert records_of(records, "D6", "short") == []
     assert [r["multiplier"] for r in records_of(records, "D2", "short")] == ["2"]
     assert close(weights(records, "D2", "short"), [4.0])                   # area factor 4, M=2
-    assert close(weights(records, "D2", "open"), [0.25, 0.25])
+    assert close(weights(records, "D2", "open", "one_of_m"), [0.25, 0.25])
+    assert close(weights(records, "D2", "open", "instance"), [1.0, 1.0])
+    assert {r["merged"] for r in records_of(records, "D2", "open")} == {2}         # two diodes merged by the tool
     # Annex E example (Table E.1, D13-D14): two parallel 1 µm² diodes weigh 2 for the short and 2 for the collapsed open
     assert records_of(records, "D9", "short") == []
     assert [r["multiplier"] for r in records_of(records, "D7", "short")] == ["2"]
     assert close(weights(records, "D7", "short"), [2.0])
-    assert close(weights(records, "D7", "open"), [1.0, 1.0])
+    assert close(weights(records, "D7", "open", "one_of_m"), [1.0, 1.0])
     # A diode without an area stays in the defect universe, weighted as an area factor 1: short 1, collapsed open 1
     assert close(weights(records, "D3", "short"), [1.0])
     assert close(weights(records, "D3", "open"), [0.5, 0.5])

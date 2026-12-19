@@ -280,6 +280,9 @@ if __name__ == '__main__':
     print(f"[EDACURRY2427] Writing {defect_universe_output}...")
     with open(defect_universe_output, "w") as f:
         json.dump(defect_universe_details, f, indent=4)
+    # Rule 3.1f: every circuit element of the DUT, with or without defects
+    with open(output_dir/"defect_universe_elements.json", "w") as f:
+        json.dump(defect_engine.get_element_details(), f, indent=4)
     print("[EDACURRY2427] Done\n")
 
     if args.universe_only:
