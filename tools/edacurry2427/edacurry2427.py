@@ -16,6 +16,7 @@ import argparse
 
 # Import modules
 from src import Optimizer, DefectEngine, DependencyManager, CampaignDirector, Analyzer, CoverageReportBuilder, HierarchyUniquifier, dut_subckt_names
+from src.campaign_director import CampaignError
 
 
 # Cleaning temporary dirs
@@ -44,6 +45,9 @@ if __name__ == '__main__':
     parser.add_argument("-m", "--manifest", required=True, help="Json manifest file used to configure the system")
     parser.add_argument("-t", "--timeout", required=False, help="Timeout limit in seconds for each simulation (not needed with --universe-only)")
     parser.add_argument("--universe-only", action="store_true", help="Generate and save the Defect Universe Details only, without simulating")
+    parser.add_argument("--headless", action="store_true", help="Run the campaign without the dashboard, with plain progress lines (automatic when the output is not a terminal)")
+    parser.add_argument("--workers", type=int, default=None, help="Number of simulation processes (default: one per CPU core); each runs ngspice with one thread")
+    parser.add_argument("--restart", action="store_true", help="Archive the stored simulation results under a time-stamped name and simulate the campaign from the beginning")
     args = parser.parse_args()
     if not args.universe_only and (args.input is None or args.timeout is None):
         parser.error("-i/--input and -t/--timeout are required unless --universe-only is given")
@@ -287,47 +291,17 @@ if __name__ == '__main__':
     os.makedirs(ngspice_netlists_dir, exist_ok=True)
     print("[EDACURRY2427] Done\n")
 
-    campaign_director = CampaignDirector(defect_universe, ngspice_path, circuit_filename, ngspice_netlists_dir, raw_circuit_filename, entry_point_filename, tmp_log_dir)
-    print("[EDACURRY2427] Running golden simulation on defect-free netlist...")
-    golden_report_file = simulation_results/"golden_report.json"
-    if not "golden_report.json" in os.listdir(simulation_results):
-        golden_report = campaign_director.run_golden_simulation(circuit, timeout, dialect)
-        with open(golden_report_file, "w") as f:
-            json.dump(golden_report, f, indent=4)
-        print("[EDACURRY2427] Golden report retrieved and saved in JSON format\n")
-    else:
-        print("[EDACURRY2427] Golden report already generated\n")
-
-    print("[EDACURRY2427] Retrieving defect simulation reports...")
-    simulated_elements = 0
-    sim_files = os.listdir(simulation_results)
-    for sim_file in sim_files:
-        if sim_file.endswith(".json"):
-            simulated_elements += 1
-    if simulated_elements == 1:
-        campaign_report = campaign_director.run_campaign(timeout, dialect)
-        for cr in campaign_report:
-            report_name = f"{simulation_results}/{cr["target"]}.json"
-            with open(report_name, "w") as f:
-                json.dump(cr, f, indent=4)
-        print("[EDACURRY2427] Reports acquired. Simulation results have been saved in JSON format\n")
-    else:
-        print("[EDACURRY2427] Reports already generated\n")
-
-    # Check data integrity
-    print("[EDACURRY2427] Checking data integrity...")
-    simulated_elements = 0
-    sim_files = os.listdir(simulation_results)
-    for sim_file in sim_files:
-        if sim_file.endswith(".json"):
-            simulated_elements += 1
-    estimated_elements = len(defect_universe) + 1
-    if simulated_elements == estimated_elements:
-        print(f"[EDACURRY2427] {simulated_elements}/{estimated_elements} found. OK to proceed\n")
-    else:
-        print(f"[EDACURRY2427] ERROR: {simulated_elements}/{estimated_elements} found. Something went wrong during defect simulations. Operation aborted\n")
-        clean()
-        exit(1)
+    # The campaign director runs the golden simulation and the defects, writes every result in simulation_results as soon
+    # as it arrives, reuses the stored results of the same campaign only (signature in campaign_meta.json) and checks,
+    # before the analysis, that every defect has exactly one result.
+    campaign_director = CampaignDirector(defect_universe, ngspice_path, circuit_filename, ngspice_netlists_dir, raw_circuit_filename, entry_point_filename, tmp_log_dir,
+                                         results_dir=simulation_results, cmp_vars=cmp_vars, workers=args.workers, headless=args.headless)
+    print("[EDACURRY2427] Running golden simulation and defect simulations...")
+    try:
+        campaign_director.run(circuit, timeout, dialect, restart=args.restart)
+    except CampaignError as e:
+        print(f"\n{e}\n[EDACURRY2427] Operation aborted: the stored simulation results have been kept\n")
+        sys.exit(1)
 
     # Running analyzer
     print("[EDACURRY2427] Loading analyzer...")
@@ -363,6 +337,10 @@ if __name__ == '__main__':
             print("[EDACURRY2427] Done\n")
     except Exception as e:
         print(f"[EDACURRY2427] An error occurred while writing the final coverage report: {e}\n")
+
+    # Headless run: there is nobody to answer, and the temporary directories hold the campaign results
+    if campaign_director.headless:
+        sys.exit(0)
 
     choice = input("[EDACURRY2427] Do you like to remove all temporary files? [Y/N] ")
     stop = 0
